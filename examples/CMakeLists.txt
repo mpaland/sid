@@ -24,6 +24,7 @@ set(SID_EXAMPLES
   16_sfx
   17_mixer
   18_meter
+  19_jam
 )
 
 file(MAKE_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/wav")
