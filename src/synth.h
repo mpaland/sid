@@ -30,6 +30,9 @@
 //        ring modulation or hard sync, by a second oscillator of the voice or by the voice before it. All voices
 //        that ask for it go through one resonant filter (low, band, high pass or a sum of them) whose cutoff
 //        sweeps with every note.
+//        Instead of an oscillator a voice can play a recording (osc_sample, a sample in the flash): drums, a
+//        voice, an instrument of the 90s. The key sets its pitch, and envelope, filter, vibrato, glide and the
+//        arpeggio work on it as on an oscillator. It plays once (the note ends with it) or loops.
 //        The sound of a note is a patch: a constant struct, so the instruments of a tune live in the flash.
 //          note_on(voice, patch, key)  starts a note, key = 12 per octave, key::a4 = 69 = 440 Hz
 //          note_off(voice)             the note goes into its release
@@ -63,7 +66,8 @@ typedef enum tag_osc_type {
   osc_triangle = 1,   // triangle: soft, flutes and bass drums
   osc_saw      = 2,   // sawtooth: bright, brass and bass
   osc_pulse    = 4,   // pulse: hollow (width 128) to nasal (narrow), alive with pulse width modulation
-  osc_noise    = 8    // noise, the key sets its colour: drums and effects
+  osc_noise    = 8,   // noise, the key sets its colour: drums and effects
+  osc_sample   = 16   // a recorded sample (patch::pcm), the key sets its pitch: drums, voices, the instruments of the 90s
 } osc_type;
 
 // modulation of the oscillator of a voice, by its own second oscillator or by the voice before it (voice 0: the
@@ -83,6 +87,18 @@ typedef enum tag_filter_type {
   filter_band = 2,    // band pass
   filter_high = 4     // high pass
 } filter_type;
+
+// a recorded sound for osc_sample: mono samples in the flash, played from where they are. A part of a longer
+// recording is the same recording from an offset with a shorter length, so several sounds can share one
+typedef struct tag_recording {
+  const std::uint8_t* data;         // the samples: 8 bit unsigned or 16 bit signed (little endian), as in a WAV file
+  std::uint32_t       length;       // [frames]
+  std::uint32_t       loop_start;   // [frames]: where the loop starts
+  std::uint32_t       loop_length;  // [frames]: 0 = the sample plays once and the note ends with it
+  std::uint32_t       rate;         // sample rate of the recording [Hz]
+  std::uint8_t        root;         // key at which it plays as it was recorded
+  std::uint8_t        bits;         // 8 or 16
+} recording;
 
 // the sound of a note. All times are approximate, the decaying parts are exponential (98 % after the time)
 typedef struct tag_patch {
@@ -108,6 +124,7 @@ typedef struct tag_patch {
   std::uint16_t   cutoff;       // cutoff when the note starts [Hz]
   std::uint16_t   cutoff_end;   // cutoff the filter moves to [Hz]
   std::uint16_t   cutoff_ms;    // time of that move [ms], 0 = the cutoff stays
+  const recording* pcm;         // osc_sample: the recording, it must stay valid while the note sounds; nullptr = silent
 } patch;
 
 // keys: 12 per octave, a4 = 69 = 440 Hz ('s' = sharp); 131 is the highest
@@ -228,6 +245,7 @@ private:
     std::uint32_t   glide;          // [ms] left to the target
     std::uint32_t   age;            // [ms] since note_on
     std::uint32_t   lfo;            // phase of the LFO
+    std::uint32_t   pos;            // osc_sample: frame of the recording (phase: the part of a frame, 1 / 65536)
     stage_type      stage;
     bool            active;         // the voice sounds
   } voice;
@@ -309,6 +327,12 @@ public:
     v.attack_step  = envelope_full / static_cast<std::int32_t>((sound.attack != 0U) ? sound.attack : 1U);
     v.decay_rate   = detail::approach_rate(sound.decay);
     v.release_rate = detail::approach_rate(sound.release);
+    if ((sound.wave & osc_sample) != 0U) {
+      // a recording starts at its first frame, with its step at once (not with the next ms)
+      v.pos   = 0U;
+      v.phase = 0U;
+      v.step  = (sound.pcm != nullptr) ? sample_step(*sound.pcm, v.pitch) : 0U;
+    }
     if (sound.filter != filter_off) {
       // the filter is one for all voices: the last note that uses it sets it
       filter_      = sound.filter;
@@ -405,8 +429,8 @@ private:
   }
 
 
-  // phase per frame of a pitch [1 / 256 semitone]
-  std::uint32_t step_of(std::int32_t pitch) const
+  // frequency of a pitch [1 / 256 semitone] in [1 / 256 Hz]
+  static std::uint32_t hz_of(std::int32_t pitch)
   {
     // frequencies of the keys 120 .. 132 [1 / 256 Hz]; the octaves below are halves
     static const std::int32_t top[13] = {
@@ -418,10 +442,95 @@ private:
     const std::uint32_t number   = p >> 8U;
     const std::int32_t  fraction = static_cast<std::int32_t>(p & 0xFFU);
     const std::uint32_t semitone = number % 12U;
-    const std::uint32_t hz = static_cast<std::uint32_t>(top[semitone] + (((top[semitone + 1U] - top[semitone]) * fraction) / 256))
-                             >> (10U - (number / 12U));
-    const std::uint64_t s  = (static_cast<std::uint64_t>(hz) * hz_scale_) >> 16U;
+    return static_cast<std::uint32_t>(top[semitone] + (((top[semitone + 1U] - top[semitone]) * fraction) / 256))
+           >> (10U - (number / 12U));
+  }
+
+
+  // phase per frame of a pitch [1 / 256 semitone]
+  std::uint32_t step_of(std::int32_t pitch) const
+  {
+    const std::uint64_t s = (static_cast<std::uint64_t>(hz_of(pitch)) * hz_scale_) >> 16U;
     return (s > 0x7FFFFFFFULL) ? 0x7FFFFFFFUL : static_cast<std::uint32_t>(s);     // up to half the sample rate
+  }
+
+
+  // frames of a recording per frame of the output [1 / 65536] at a pitch [1 / 256 semitone]: as it was recorded
+  // at its root key, an octave higher twice as fast
+  std::uint32_t sample_step(const recording& rec, std::int32_t pitch) const
+  {
+    const std::uint64_t speed = (static_cast<std::uint64_t>(rec.rate) << 16U) * hz_of(pitch);
+    const std::uint64_t base  = static_cast<std::uint64_t>(hz_of(static_cast<std::int32_t>(rec.root) * 256)) * rate_;
+    const std::uint64_t step  = speed / base;
+    return (step > 0x1000000ULL) ? 0x1000000UL : static_cast<std::uint32_t>(step);     // 256 frames per frame at most
+  }
+
+
+  // a frame of a recording: -32768 .. 32767
+  static std::int32_t frame_of(const recording& rec, std::uint32_t index)
+  {
+    if (rec.bits == 16U) {
+      const std::uint8_t* const at = &rec.data[index * 2U];
+      return static_cast<std::int16_t>(static_cast<std::uint16_t>(at[0] | (static_cast<std::uint16_t>(at[1]) << 8U)));
+    }
+    return (static_cast<std::int32_t>(rec.data[index]) - 128) * 256;
+  }
+
+
+  /**
+   * The next sample of the recording of a voice, between two of its frames on a line. A recording that plays
+   * once ends the note after its last frame; one with a loop plays the loop for as long as the note sounds
+   * \param v The voice
+   * \return -32768 .. 32767
+   */
+  static std::int32_t recorded(voice& v)
+  {
+    const recording* const rec = v.sound->pcm;
+    if ((rec == nullptr) || (rec->data == nullptr)) {
+      return 0;
+    }
+    const bool looped = (rec->loop_length != 0U) && (rec->loop_start < rec->length) &&
+                        (rec->loop_length <= (rec->length - rec->loop_start));
+    const std::uint32_t end = looped ? (rec->loop_start + rec->loop_length) : rec->length;
+    if (v.pos >= end) {
+      v.stage = stage_idle;     // played to its end: the voice fades within a ms and is free
+      return 0;
+    }
+
+    const std::uint32_t next  = ((v.pos + 1U) < end) ? (v.pos + 1U) : (looped ? rec->loop_start : v.pos);
+    const std::int32_t  now   = frame_of(*rec, v.pos);
+    const std::int32_t  later = frame_of(*rec, next);
+    const std::int32_t  value = now + (((later - now) * static_cast<std::int32_t>(v.phase >> 2U)) / 16384);
+
+    const std::uint32_t moved = v.phase + v.step;
+    v.phase = moved & 0xFFFFU;
+    v.pos  += moved >> 16U;
+    if (looped && (v.pos >= end)) {
+      v.pos = rec->loop_start + ((v.pos - rec->loop_start) % rec->loop_length);
+    }
+    return value;
+  }
+
+
+  /**
+   * Ring modulation of the sample of a voice, by its second oscillator or the voice before
+   * \param v The voice
+   * \param ahead The voice before it
+   * \param sample The sample of its oscillator
+   * \return The sample, also kept for the voice behind
+   */
+  static std::int32_t modulated(voice& v, const voice& ahead, std::int32_t sample)
+  {
+    // half the sample keeps the product in 32 bit
+    if (v.sound->mod == mod_ring) {
+      sample = ((sample / 2) * detail::triangle(v.phase2)) / 16384;
+    }
+    else if (v.sound->mod == mod_ring_voice) {
+      const std::int32_t other = (ahead.out > 32767) ? 32767 : ((ahead.out < -32767) ? -32767 : ahead.out);
+      sample = ((sample / 2) * other) / 16384;
+    }
+    v.out = sample;
+    return sample;
   }
 
 
@@ -434,6 +543,13 @@ private:
   static std::int32_t oscillator(voice& v, const voice& ahead)
   {
     const patch& sound = *v.sound;
+    if ((sound.wave & osc_sample) != 0U) {
+      // a recording: the second oscillator runs for the ring modulation, no sync
+      v.phase2 += v.step2;
+      v.wrapped = false;
+      return modulated(v, ahead, recorded(v));
+    }
+
     const std::uint32_t before = v.phase;
     v.phase += v.step;
     v.wrapped = (v.phase < before);
@@ -503,16 +619,7 @@ private:
         break;
       }
     }
-    // ring modulation; half the sample keeps the product in 32 bit
-    if (sound.mod == mod_ring) {
-      sample = ((sample / 2) * detail::triangle(v.phase2)) / 16384;
-    }
-    else if (sound.mod == mod_ring_voice) {
-      const std::int32_t other = (ahead.out > 32767) ? 32767 : ((ahead.out < -32767) ? -32767 : ahead.out);
-      sample = ((sample / 2) * other) / 16384;
-    }
-    v.out = sample;
-    return sample;
+    return modulated(v, ahead, sample);
   }
 
 
@@ -633,6 +740,9 @@ private:
       else {
         v.step  = step_of(pitch + vibrato);
         v.step2 = step_of(pitch + offset);
+      }
+      if ((sound.wave & osc_sample) != 0U) {
+        v.step = (sound.pcm != nullptr) ? sample_step(*sound.pcm, pitch + vibrato) : 0U;
       }
 
       // pulse width

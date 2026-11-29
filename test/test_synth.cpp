@@ -917,6 +917,158 @@ TEST_CASE(sid_synth_voice_modulation)
 
 namespace {
 
+// a recorded sine of 440 Hz: 32 frames per period at 14080 Hz, 'periods' periods, 8 or 16 bit
+std::vector<std::uint8_t> recorded_sine(std::size_t periods, std::uint32_t bits)
+{
+  std::vector<std::uint8_t> data;
+  for (std::size_t i = 0U; i < (periods * 32U); ++i) {
+    const double value = std::sin(6.283185307179586 * static_cast<double>(i) / 32.0);
+    if (bits == 16U) {
+      const std::int16_t s = static_cast<std::int16_t>(value * 30000.0);
+      data.push_back(static_cast<std::uint8_t>(static_cast<std::uint16_t>(s) & 0xFFU));
+      data.push_back(static_cast<std::uint8_t>(static_cast<std::uint16_t>(s) >> 8U));
+    }
+    else {
+      data.push_back(static_cast<std::uint8_t>(128.0 + (value * 120.0)));
+    }
+  }
+  return data;
+}
+
+
+// a recording of those samples, which plays at its root key a4 as it was recorded
+sid::recording recording_of(const std::vector<std::uint8_t>& data, std::uint32_t bits, bool looped)
+{
+  const std::uint32_t frames = static_cast<std::uint32_t>(data.size() / (bits / 8U));
+  const sid::recording r = { &data[0], frames, 0U, looped ? frames : 0U, 14080U, sid::key::a4, static_cast<std::uint8_t>(bits) };
+  return r;
+}
+
+
+sid::patch sampled(const sid::recording& r)
+{
+  sid::patch p = plain(sid::osc_sample);
+  p.pcm = &r;
+  return p;
+}
+
+} // namespace
+
+
+TEST_CASE(sid_synth_sample_pitch)
+{
+  // at the root key as recorded, an octave higher twice as fast, an octave lower half as fast; 8 and 16 bit
+  const std::uint32_t bits[2] = { 16U, 8U };
+  for (std::size_t b = 0U; b < 2U; ++b) {
+    const std::vector<std::uint8_t> data = recorded_sine(10U, bits[b]);
+    const sid::recording r = recording_of(data, bits[b], true);
+    const sid::patch     p = sampled(r);
+    CHECK(near(frequency(cut(note(p, sid::key::a4, 500U), 50U, 500U)), 440.0, 0.5));
+    CHECK(near(frequency(cut(note(p, sid::key::a5, 500U), 50U, 500U)), 880.0, 1.0));
+    CHECK(near(frequency(cut(note(p, sid::key::a3, 500U), 50U, 500U)), 220.0, 0.5));
+    CHECK(near(frequency(cut(note(p, sid::key::e5, 500U), 50U, 500U)), 659.26, 1.0));
+    const int level = peak(cut(note(p, sid::key::a4, 300U), 50U, 300U));
+    CHECK((level > 28000) && (level < 31000));
+    // and at another sample rate of the output the same
+    CHECK(near(frequency(cut(note(p, sid::key::a4, 500U, 44100U), 50U, 500U, 44100U), 44100U), 440.0, 0.5));
+  }
+}
+
+
+TEST_CASE(sid_synth_sample_once_and_loop)
+{
+  // a recording that plays once ends the note with its last frame (100 ms), the voice is free; a loop goes on
+  const std::vector<std::uint8_t> data = recorded_sine(44U, 16U);      // 1408 frames: 100 ms
+  const sid::recording once = recording_of(data, 16U, false);
+  const sid::recording loop = recording_of(data, 16U, true);
+
+  sid::synth s(RATE);
+  s.note_on(0U, sampled(once), sid::key::a4);
+  const sound a = take(s, 200U);
+  CHECK(peak(cut(a, 10U, 95U)) > 25000);
+  CHECK_EQ(peak(cut(a, 102U, 200U)), 0);
+  CHECK(s.silent());
+
+  // an octave higher it is over in half the time
+  s.note_on(0U, sampled(once), sid::key::a5);
+  const sound b = take(s, 100U);
+  CHECK(peak(cut(b, 10U, 45U)) > 25000);
+  CHECK_EQ(peak(cut(b, 52U, 100U)), 0);
+
+  sid::synth t(RATE);
+  t.note_on(0U, sampled(loop), sid::key::a4);
+  const sound c = take(t, 1000U);
+  CHECK(peak(cut(c, 900U, 1000U)) > 25000);
+  CHECK(near(frequency(cut(c, 500U, 1000U)), 440.0, 0.5));
+  CHECK(!t.silent());
+  t.note_off(0U);
+  (void)take(t, 100U);
+  CHECK(t.silent());
+
+  // a loop of a part: the first 100 ms once, then the last 32 frames for ever
+  sid::recording tail = loop;
+  tail.loop_start  = tail.length - 32U;
+  tail.loop_length = 32U;
+  CHECK(near(frequency(cut(note(sampled(tail), sid::key::a4, 600U), 300U, 600U)), 440.0, 0.5));
+}
+
+
+TEST_CASE(sid_synth_sample_part)
+{
+  // a part of a recording: an offset into the samples and a shorter length; a loop beyond the end plays once
+  const std::vector<std::uint8_t> data = recorded_sine(88U, 8U);       // 200 ms
+  sid::recording part = recording_of(data, 8U, false);
+  part.data   = &data[704];      // from 50 ms
+  part.length = 704U;            // for 50 ms
+  sid::synth s(RATE);
+  s.note_on(0U, sampled(part), sid::key::a4);
+  const sound a = take(s, 100U);
+  CHECK(peak(cut(a, 5U, 45U)) > 25000);
+  CHECK_EQ(peak(cut(a, 52U, 100U)), 0);
+
+  part.loop_start  = 600U;
+  part.loop_length = 200U;       // reaches over the end
+  s.note_on(0U, sampled(part), sid::key::a4);
+  CHECK_EQ(peak(cut(take(s, 100U), 52U, 100U)), 0);
+}
+
+
+TEST_CASE(sid_synth_sample_patch)
+{
+  // the filter, the envelope and the arpeggio work on a recording as on an oscillator
+  const std::vector<std::uint8_t> data = recorded_sine(10U, 16U);
+  const sid::recording r = recording_of(data, 16U, true);
+  sid::patch low = sampled(r);
+  low.filter = sid::filter_low;
+  low.cutoff = 300U;
+  CHECK(peak(cut(note(low, sid::key::a5, 300U), 100U, 300U)) < (peak(cut(note(sampled(r), sid::key::a5, 300U), 100U, 300U)) / 3));
+
+  sid::patch soft = sampled(r);
+  soft.attack = 100U;
+  const sound rise = note(soft, sid::key::a4, 200U);
+  CHECK(peak(cut(rise, 0U, 20U)) < 8000);
+  CHECK(peak(cut(rise, 150U, 200U)) > 28000);
+
+  sid::patch arp = sampled(r);
+  arp.arp[0] = 12U;
+  arp.arp[1] = 12U;
+  arp.arp_ms = 100U;
+  const sound steps = note(arp, sid::key::a4, 300U);
+  CHECK(near(frequency(cut(steps, 10U, 95U)), 440.0, 1.0));
+  CHECK(near(frequency(cut(steps, 110U, 195U)), 880.0, 2.0));
+
+  // without osc_sample the recording is not played; osc_sample without a recording is silent
+  sid::patch saw = plain(sid::osc_saw);
+  sid::patch saw_and_pcm = saw;
+  saw_and_pcm.pcm = &r;
+  CHECK(note(saw, sid::key::a4, 100U) == note(saw_and_pcm, sid::key::a4, 100U));
+  sid::patch nothing = plain(sid::osc_sample);
+  CHECK_EQ(peak(note(nothing, sid::key::a4, 100U)), 0);
+}
+
+
+namespace {
+
 // patches of the test songs: a full square that starts and ends at once, a soft one, a triangle
 sid::patch beep_patch()
 {

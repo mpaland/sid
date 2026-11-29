@@ -59,9 +59,10 @@ const std::uint32_t rate = 22050U;
  * \param argc, argv The command line
  * \param name Name of the example: the WAV file is <name>.wav
  * \param play The example: plays on the output it gets, returns false if something failed
+ * \param channels Channels of the WAV file: 1 for an example with the same sound on both, 2 for stereo
  * \return Exit code of the program: 0 = played
  */
-inline int run(int argc, char** argv, const char* name, bool (*play)(sid::output& out))
+inline int run(int argc, char** argv, const char* name, bool (*play)(sid::output& out), std::uint32_t channels = 1U)
 {
   bool live = false;
   bool pipe = false;
@@ -99,7 +100,7 @@ inline int run(int argc, char** argv, const char* name, bool (*play)(sid::output
   }
 
   const std::string path = std::string(name) + ".wav";
-  sid::port::wav_file file(path.c_str(), 1U);       // mono: the examples have the same sound on both channels
+  sid::port::wav_file file(path.c_str(), channels); // mono where an example has the same sound on both channels
   sid::output out(file);
   const bool played = play(out);
   out.close();

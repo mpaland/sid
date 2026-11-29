@@ -41,13 +41,13 @@ enum { KICK = 0, SNARE, BASS, CHORD_MINOR, CHORD_MAJOR, COIN, LASER };
 
 static const sid::patch patches[] = {
   // wave            level attack decay sustain release pulse pwm  lfo: rate delay vibrato  sweep glide  arpeggio     ms  mod            pitch  filter           reson. cutoff end  ms
-  { sid::osc_triangle, 150U,   0U, 140U,    0U,    40U,    0U,  0U,       0U,   0U,     0U,  -300,   0U, { 0U, 0U },  0U, sid::mod_none,     0, sid::filter_off,    0U,    0U,   0U,   0U },   // kick
-  { sid::osc_noise,     80U,   0U, 110U,    0U,    40U,    0U,  0U,       0U,   0U,     0U,   -60,   0U, { 0U, 0U },  0U, sid::mod_none,     0, sid::filter_off,    0U,    0U,   0U,   0U },   // snare
-  { sid::osc_saw,       90U,   2U, 160U,  110U,    60U,    0U,  0U,       0U,   0U,     0U,     0,   0U, { 0U, 0U },  0U, sid::mod_none,     0, sid::filter_low,  170U, 2200U, 350U, 140U },   // bass
-  { sid::osc_pulse,     40U,   2U, 260U,    0U,   100U,   64U, 48U,       8U,   0U,     0U,     0,   0U, { 3U, 7U }, 20U, sid::mod_none,     0, sid::filter_off,    0U,    0U,   0U,   0U },   // minor chord
-  { sid::osc_pulse,     40U,   2U, 260U,    0U,   100U,   64U, 48U,       8U,   0U,     0U,     0,   0U, { 4U, 7U }, 20U, sid::mod_none,     0, sid::filter_off,    0U,    0U,   0U,   0U },   // major chord
-  { sid::osc_pulse,     70U,   0U, 400U,    0U,   100U,  128U,  0U,       0U,   0U,     0U,     0,   0U, { 0U, 0U },  0U, sid::mod_none,     0, sid::filter_off,    0U,    0U,   0U,   0U },   // coin
-  { sid::osc_pulse,     70U,   0U, 250U,    0U,    50U,   64U,  0U,       0U,   0U,     0U,  -190,   0U, { 0U, 0U },  0U, sid::mod_none,     0, sid::filter_off,    0U,    0U,   0U,   0U }    // laser
+  { sid::osc_triangle, 150U,   0U, 140U,    0U,    40U,    0U,  0U,       0U,   0U,     0U,  -300,   0U, { 0U, 0U },  0U, sid::mod_none,     0, sid::filter_off,    0U,    0U,   0U,   0U, nullptr },   // kick
+  { sid::osc_noise,     80U,   0U, 110U,    0U,    40U,    0U,  0U,       0U,   0U,     0U,   -60,   0U, { 0U, 0U },  0U, sid::mod_none,     0, sid::filter_off,    0U,    0U,   0U,   0U, nullptr },   // snare
+  { sid::osc_saw,       90U,   2U, 160U,  110U,    60U,    0U,  0U,       0U,   0U,     0U,     0,   0U, { 0U, 0U },  0U, sid::mod_none,     0, sid::filter_low,  170U, 2200U, 350U, 140U, nullptr },   // bass
+  { sid::osc_pulse,     40U,   2U, 260U,    0U,   100U,   64U, 48U,       8U,   0U,     0U,     0,   0U, { 3U, 7U }, 20U, sid::mod_none,     0, sid::filter_off,    0U,    0U,   0U,   0U, nullptr },   // minor chord
+  { sid::osc_pulse,     40U,   2U, 260U,    0U,   100U,   64U, 48U,       8U,   0U,     0U,     0,   0U, { 4U, 7U }, 20U, sid::mod_none,     0, sid::filter_off,    0U,    0U,   0U,   0U, nullptr },   // major chord
+  { sid::osc_pulse,     70U,   0U, 400U,    0U,   100U,  128U,  0U,       0U,   0U,     0U,     0,   0U, { 0U, 0U },  0U, sid::mod_none,     0, sid::filter_off,    0U,    0U,   0U,   0U, nullptr },   // coin
+  { sid::osc_pulse,     70U,   0U, 250U,    0U,    50U,   64U,  0U,       0U,   0U,     0U,  -190,   0U, { 0U, 0U },  0U, sid::mod_none,     0, sid::filter_off,    0U,    0U,   0U,   0U, nullptr }    // laser
 };
 
 #define REST  { sid::key::hold, 0U }

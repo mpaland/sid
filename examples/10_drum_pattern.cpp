@@ -42,10 +42,10 @@ enum { KICK = 0, SNARE, HAT, BASS };
 
 static const sid::patch patches[] = {
   // wave            level attack decay sustain release pulse pwm  lfo: rate delay vibrato  sweep glide  arpeggio     ms  mod            pitch  filter           reson. cutoff end  ms
-  { sid::osc_triangle, 200U,   0U, 140U,    0U,    40U,    0U,  0U,       0U,   0U,     0U,  -300,   0U, { 0U, 0U },  0U, sid::mod_none,     0, sid::filter_off,    0U,    0U,   0U,   0U },   // kick
-  { sid::osc_noise,    110U,   0U, 110U,    0U,    40U,    0U,  0U,       0U,   0U,     0U,   -60,   0U, { 0U, 0U },  0U, sid::mod_none,     0, sid::filter_off,    0U,    0U,   0U,   0U },   // snare
-  { sid::osc_noise,     50U,   0U,  35U,    0U,    20U,    0U,  0U,       0U,   0U,     0U,     0,   0U, { 0U, 0U },  0U, sid::mod_none,     0, sid::filter_off,    0U,    0U,   0U,   0U },   // hat
-  { sid::osc_saw,      120U,   2U, 160U,  110U,    60U,    0U,  0U,       0U,   0U,     0U,     0,   0U, { 0U, 0U },  0U, sid::mod_none,     0, sid::filter_low,  170U, 2200U, 350U, 140U }    // bass
+  { sid::osc_triangle, 200U,   0U, 140U,    0U,    40U,    0U,  0U,       0U,   0U,     0U,  -300,   0U, { 0U, 0U },  0U, sid::mod_none,     0, sid::filter_off,    0U,    0U,   0U,   0U, nullptr },   // kick
+  { sid::osc_noise,    110U,   0U, 110U,    0U,    40U,    0U,  0U,       0U,   0U,     0U,   -60,   0U, { 0U, 0U },  0U, sid::mod_none,     0, sid::filter_off,    0U,    0U,   0U,   0U, nullptr },   // snare
+  { sid::osc_noise,     50U,   0U,  35U,    0U,    20U,    0U,  0U,       0U,   0U,     0U,     0,   0U, { 0U, 0U },  0U, sid::mod_none,     0, sid::filter_off,    0U,    0U,   0U,   0U, nullptr },   // hat
+  { sid::osc_saw,      120U,   2U, 160U,  110U,    60U,    0U,  0U,       0U,   0U,     0U,     0,   0U, { 0U, 0U },  0U, sid::mod_none,     0, sid::filter_low,  170U, 2200U, 350U, 140U, nullptr }    // bass
 };
 
 #define REST  { sid::key::hold, 0U }

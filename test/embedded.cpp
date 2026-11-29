@@ -34,12 +34,14 @@
 //        SID_EMBEDDED_PART: 1 = tones and melodies, 2 = WAV clips, 3 = synthesizer, 4 = synthesizer with the
 //        sequencer, 0 = all of it. The extensions are not in 'all of it': 5 = the MOD player (ext/mod.h),
 //        6 = the mixer with two tones (ext/mixer.h), 7 = the RTTTL player (ext/rtttl.h), 8 = two sound effects
-//        (ext/sfx.h), 9 = the level meter around a tone (ext/meter.h). With -DSID_EMBEDDED_SIZES the sizes of the
-//        objects (RAM) are in the symbols size_of_... (tools/embedded_size.sh prints all of it as a table).
+//        (ext/sfx.h), 9 = the level meter around a tone (ext/meter.h), 10 = chorus, delay and reverb around a tone
+//        (ext/fx.h). With -DSID_EMBEDDED_SIZES the sizes of the objects (RAM) are in the symbols size_of_...
+//        (tools/embedded_size.sh prints all of it as a table).
 //
 ///////////////////////////////////////////////////////////////////////////////
 
 #include "../src/sid.h"
+#include "../src/ext/fx.h"
 #include "../src/ext/mod.h"
 #include "../src/ext/meter.h"
 #include "../src/ext/mixer.h"
@@ -65,6 +67,10 @@ extern const char size_of_rtttl_player[sizeof(sid::rtttl::player)];
 extern const char size_of_sfx_player[sizeof(sid::sfx::player)];
 extern const char size_of_sfx_effect[sizeof(sid::sfx::effect)];
 extern const char size_of_meter[sizeof(sid::meter)];
+extern const char size_of_recording[sizeof(sid::recording)];
+extern const char size_of_chorus[sizeof(sid::chorus<>)];
+extern const char size_of_delay[sizeof(sid::delay<>)];
+extern const char size_of_reverb[sizeof(sid::reverb<>)];
 const char size_of_output[sizeof(sid::output)]       = { 0 };
 const char size_of_tone[sizeof(sid::tone)]           = { 0 };
 const char size_of_melody[sizeof(sid::melody)]       = { 0 };
@@ -78,13 +84,17 @@ const char size_of_rtttl_player[sizeof(sid::rtttl::player)] = { 0 };
 const char size_of_sfx_player[sizeof(sid::sfx::player)] = { 0 };
 const char size_of_sfx_effect[sizeof(sid::sfx::effect)] = { 0 };
 const char size_of_meter[sizeof(sid::meter)]           = { 0 };
+const char size_of_recording[sizeof(sid::recording)]   = { 0 };
+const char size_of_chorus[sizeof(sid::chorus<>)]       = { 0 };
+const char size_of_delay[sizeof(sid::delay<>)]         = { 0 };
+const char size_of_reverb[sizeof(sid::reverb<>)]       = { 0 };
 #endif
 
 // what an application has: a device, a clip, patches and a song
 extern const std::uint8_t   embedded_clip[];
 extern const std::size_t    embedded_clip_size;
 extern const sid::note      embedded_notes[];
-extern const sid::patch     embedded_patches[];
+extern const sid::patch     embedded_patches[];       // [1]: a patch of osc_sample
 extern const sid::song      embedded_song;
 extern const std::uint8_t   embedded_mod[];
 extern const std::size_t    embedded_mod_size;
@@ -107,6 +117,7 @@ bool sid_embedded(sid::device& dev)
 #if (SID_EMBEDDED_PART == 0) || (SID_EMBEDDED_PART == 3)
   sid::synth synth(out.rate());
   synth.note_on(0U, embedded_patches[0], sid::key::a4);
+  synth.note_on(1U, embedded_patches[1], sid::key::c4);     // a recording
   ok = ok && out.play(synth, 500U);
 #endif
 #if (SID_EMBEDDED_PART == 0) || (SID_EMBEDDED_PART == 4)
@@ -137,6 +148,14 @@ bool sid_embedded(sid::device& dev)
   embedded_level = vu.left() + vu.right();      // in decibels
   vu.set_scale(sid::meter_linear);
   embedded_level += vu.level();                 // as the amplitude
+#endif
+#if (SID_EMBEDDED_PART == 10)
+  sid::tone note(out.rate());
+  note.set(440U, 500U);
+  sid::chorus<> wide(out.rate(), note);
+  sid::delay<>  echo(out.rate(), wide);
+  sid::reverb<> room(out.rate(), echo);
+  ok = ok && out.play(room);
 #endif
   out.close();
   return ok;

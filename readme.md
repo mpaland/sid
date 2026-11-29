@@ -37,12 +37,13 @@ And here we are:
 - **Recorded sound**: WAV files (PCM, 8 or 16 bit, mono or stereo) straight from memory or flash, with a tool that
   turns a file into a header
 - **A synthesizer** with the building blocks of the sound chips of the 80s: sawtooth, pulse with variable width, triangle and noise - also combined - an envelope per voice, LFO for vibrato and pulse width modulation, arpeggio, glide, pitch sweeps, ring modulation, hard sync and a resonant low / band / high pass / notch filter
+- **The 90s on top**: short recorded samples (drums, a voice, an instrument) as a waveform of the synthesizer, pitched by the key, through envelope and filter - and the effect units of that time: **chorus**, **delay** and **reverb**, with RAM you choose (3.5 KB for all three by default, half with 8 bit delay lines)
 - **A sequencer** that plays songs written as patterns, the way the tunes of that time were made. A song is constant data: 46 seconds of four voice music take 3.3 KB of flash
 - **Everything is a source**: tones, clips, the synthesizer and your own generators and effects all implement one function and are played the same way
-- **Extensions**, each one header to include when it is needed: a mixer that plays several sources at once (music with sound effects), a level meter for a VU display or a bar of LEDs, ring tones as text (**RTTTL**), ready sound effects for games and devices, and **a player for MOD files**
+- **Extensions**, each one header to include when it is needed: a mixer that plays several sources at once (music with sound effects), a level meter for a VU display or a bar of LEDs, effects (chorus, delay, reverb), ring tones as text (**RTTTL**), ready sound effects for games and devices, and **a player for MOD files**
 - **One small interface to port**: three functions (`start`, `write`, `stop`) connect the library to a DAC, a codec, an I2S or PDM output, a sound card or a file. Ready devices: WAV file, Windows sound output, raw PCM for a pipe
 - **HEADER ONLY**, no module compilation; platform and CPU independent, NO dependencies, NO heap, NO `float`, no exceptions, no run time type information - clean C++11
-- Small: the whole library is 4.3 KB of code on a Cortex-M4, the synthesizer needs 440 bytes of RAM ([footprint](#footprint))
+- Small: the whole library is 4.3 KB of code on a Cortex-M4, the synthesizer needs 456 bytes of RAM ([footprint](#footprint))
 - Band limited sawtooth and pulse waves, so high notes stay clean at the low sample rates of small outputs
 - The same sound everywhere: integer arithmetic only, so nothing depends on the floating point of a platform - the MSVC and the GCC build write identical files
 - Tested: the sound is measured in the tests (pitch, loudness, spectrum), built and run with MSVC, GCC and Clang and cross compiled for Cortex-M on every commit
@@ -61,10 +62,11 @@ SID is not an emulation of the MOS 6581 / 8580 "SID" chip of the Commodore 64 an
 | Filter                           | low, band, high pass and sums of them, resonance, one for all voices        | the same                                                              |
 | Vibrato, arpeggio, glide, sweeps | not in the chip: the player routine rewrote the registers 50 times a second | built in, set in the patch                                            |
 | Programming                      | 29 registers                                                                | `note_on()` / `note_off()` with a patch; songs as patterns        |
-| Play recorded sound              | a trick with the volume register                                            | a regular PCM / WAV player                                            |
+| Play recorded sound              | a trick with the volume register                                            | a regular PCM / WAV player, and samples as a waveform of a voice      |
+| Effects                          | none                                                                        | chorus, delay, reverb (extension)                                     |
 | Character                        | analogue filter with its distortion                                         | clean and band limited                                                |
 
-SID is not a general audio framework either: one sample format (16 bit stereo), no resampling (the [mixer](#mixer-extension) adds sources of one sample rate), no decoders for compressed audio.
+SID is not a general audio framework either: one sample format (16 bit stereo), no resampling (the [mixer](#mixer-extension) adds sources of one sample rate; only the [samples](#samples) of the synthesizer play at the speed their key asks for), no decoders for compressed audio.
 
 ## Quick start
 
@@ -165,11 +167,12 @@ the include path. Nothing to compile.
 | [`src/tone.h`](src/tone.h)           | `sid::tone`, `sid::melody`, the note names `sid::c3` .. `sid::b6`, `sid::beep()`, `sid::play(out, notes, count)`            |
 | [`src/wav.h`](src/wav.h)             | `sid::wav::parse()`: format and samples of a WAV file in memory                                                                       |
 | [`src/player.h`](src/player.h)       | `sid::pcm` (recorded samples as a source), `sid::play_wav()`                                                                        |
-| [`src/synth.h`](src/synth.h)         | `sid::synth`, `sid::patch`, the keys `sid::key::c1` .. `sid::key::b7`                                                           |
+| [`src/synth.h`](src/synth.h)         | `sid::synth`, `sid::patch`, `sid::recording` (a sample), the keys `sid::key::c1` .. `sid::key::b7`                              |
 | [`src/sequencer.h`](src/sequencer.h) | `sid::sequencer`, `sid::song`, `sid::step`, `sid::slot`, `sid::play(out, song)`                                               |
 | [`src/port/`](src/port)              | ready devices: `wav_file.h`, `win32.h`, `pcm_stream.h`, `turnkeyboard.h`                                                        |
 | [`src/ext/mixer.h`](src/ext/mixer.h) | extension, not in `sid.h`: `sid::mixer<N>`, several sources at the same time                                                        |
 | [`src/ext/meter.h`](src/ext/meter.h) | extension, not in `sid.h`: `sid::meter`, the level of a source for a VU meter or a bar of LEDs, logarithmic or linear               |
+| [`src/ext/fx.h`](src/ext/fx.h)       | extension, not in `sid.h`: `sid::chorus<>`, `sid::delay<>`, `sid::reverb<>`, effects around a source                                |
 | [`src/ext/rtttl.h`](src/ext/rtttl.h) | extension, not in `sid.h`: `sid::rtttl::player`, ring tones as text (RTTTL), `sid::play_rtttl()`                                  |
 | [`src/ext/sfx.h`](src/ext/sfx.h)     | extension, not in `sid.h`: `sid::sfx::player` and 13 ready sound effects, `sid::play_sfx()`                                       |
 | [`src/ext/mod.h`](src/ext/mod.h)     | extension, not in `sid.h`: `sid::mod::player`, a player for MOD files (ProTracker, 4 channels), `sid::play_mod()`                 |
@@ -213,7 +216,7 @@ Tones fade in and out over 4 ms, so they do not click. A frequency of half the s
 
 | Field                                     | Unit            | What it does                                                                                                                                                                                         |
 | ----------------------------------------- | --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `wave`                                  |                 | `osc_saw`, `osc_pulse`, `osc_triangle`, `osc_noise` (the key is its colour); several combined with `\|` give the AND of their values, the trick of the chip of the 80s                      |
+| `wave`                                  |                 | `osc_saw`, `osc_pulse`, `osc_triangle`, `osc_noise` (the key is its colour); several combined with `\|` give the AND of their values, the trick of the chip of the 80s. `osc_sample`: the recording of `pcm` instead of an oscillator |
 | `level`                                 | 0 .. 255        | loudness                                                                                                                                                                                             |
 | `attack`, `decay`, `release`        | ms              | time to rise to full level, to fall to the sustain level, to fall to silence after `note_off` (the falling parts are exponential)                                                                  |
 | `sustain`                               | 0 .. 255        | level while the note is held; 0: the note ends by itself (drums, plucks)                                                                                                                             |
@@ -230,6 +233,7 @@ Tones fade in and out over 4 ms, so they do not click. A frequency of half the s
 | `filter`                                |                 | `filter_off`, `filter_low`, `filter_band`, `filter_high`; several combined with `\|` are summed, `filter_low \| filter_high` is a notch                                                    |
 | `resonance`                             | 0 .. 255        | emphasis at the cutoff                                                                                                                                                                               |
 | `cutoff`, `cutoff_end`, `cutoff_ms` | Hz, Hz, ms      | the cutoff when the note starts, where it moves to, and in which time (0: it stays)                                                                                                                  |
+| `pcm`                                   |                 | `osc_sample`: the recording the voice plays, see [samples](#samples); `nullptr` (the default) is silent                                                                                            |
 
 Things to know:
 
@@ -242,6 +246,37 @@ Things to know:
   `note_on` / `note_off` come from the thread or task that plays.
 
 The examples [05](examples/05_patches.cpp) to [09](examples/09_arpeggio_chords.cpp) and [11](examples/11_sound_effects.cpp) are a tour of patches: leads, basses, pads, drums, bells, filters, effects.
+
+### Samples
+
+The instruments of the 90s were recordings. A voice plays one instead of its oscillator when the patch has `wave = sid::osc_sample` and `pcm` points to a `sid::recording` - constant data, played from the flash where it is:
+
+```cpp
+static const std::uint8_t kick_samples[2205] = { ... };                 // 8 bit unsigned, mono
+static const sid::recording kick = {
+  kick_samples, 2205U,      // the samples and their number [frames]
+  0U, 0U,                   // loop start and length [frames]; length 0: it plays once
+  11025U,                   // sample rate of the recording [Hz]
+  sid::key::c4,             // the key at which it plays as it was recorded
+  8U                        // 8 bit unsigned or 16 bit signed (little endian), as in a WAV file
+};
+
+sid::patch p = { };
+p.wave    = sid::osc_sample;
+p.pcm     = &kick;
+p.level   = 150U;
+p.sustain = 255U;           // the note ends with the sample
+synth.note_on(0U, p, sid::key::c4);
+```
+
+- **Pitch**: at the root key the recording plays as it was recorded, an octave higher twice as fast (and half as long). The frames are interpolated (linear). Vibrato, glide, sweep and the arpeggio move it like an oscillator.
+- **Envelope and filter** work on it as on every voice; ring modulation too, hard sync does not.
+- **Once or in a loop**: a recording without a loop ends the note after its last frame, and the voice is free. With a loop it plays the loop for as long as the note is held, then the release. A loop of one period is an instrument in a few bytes (a "single cycle" wave): the organ of [example 20](examples/20_nineties.cpp) is 64 bytes.
+- **Parts**: a part of a longer recording is the same `data` from an offset with a shorter `length`, so several sounds can share one clip.
+- **From a WAV file**: `sid::wav::parse()` gives `data`, `frames`, `rate` and `bits` of a mono file for a recording made at run time.
+- The sequencer plays samples like any patch: drums as samples, the bass on an oscillator.
+
+The `pcm` field is the last one of the patch, so an initializer of the fields before it gets `nullptr` for it; GCC and Clang with `-Wextra` ask for it to be written in a full aggregate initializer (`..., 0U, nullptr }`).
 
 ## The sequencer
 
@@ -362,6 +397,46 @@ for (;;) {
 - It is the level of the source: the volume of the device (`set_volume`) comes after it. The meter does not own its source, which must stay valid while the meter plays. No heap: a meter is 32 bytes.
 
 [18_meter.cpp](examples/18_meter.cpp) plays sound effects through a meter and prints the level as a bar in both scales.
+
+## Effects (extension)
+
+The sound of the 90s came out of effect units. [`src/ext/fx.h`](src/ext/fx.h) has the three that were on every record: a chorus, a delay and a reverb. Each is a source around another source, like the level meter, and effects are chained by putting one around the other:
+
+```cpp
+#include "sid/src/ext/fx.h"
+
+sid::sequencer   music(out.rate(), song, 0U);
+sid::chorus<>    wide(out.rate(), music);       // the defaults: 512 bytes
+sid::delay<>     echo(out.rate(), wide);        // 2 KB
+sid::reverb<>    room(out.rate(), echo);        // 1 KB
+echo.set_time(125U);                            // [ms]
+room.set_mix(255U, 96U);                        // the source as it is, the room quieter
+out.play(room, 20U);                            // the last effect of the chain is played
+```
+
+| Effect | What it does | Settings |
+| --- | --- | --- |
+| `sid::chorus<Frames, Sample>` | two copies of the sound, delayed by a time that moves, one left and one right: a mono synthesizer becomes wide. With a short delay and feedback it is a **flanger** | `set_rate(0.1 Hz)`, `set_delay(base, depth)` [0.1 ms], `set_feedback(-127 .. 127)` |
+| `sid::delay<Frames, Sample>` | echoes that fade, each one darker than the one before; **ping-pong** sends them from left to right and back | `set_time(ms)`, `set_feedback(0 .. 255)`, `set_damping(0 .. 255)`, `set_pingpong(bool)` |
+| `sid::reverb<Frames, Sample>` | a room: four combs and two allpasses (Schroeder, Moorer), left and right two rooms of the same size | `set_size(0 .. 255)`, `set_damping(0 .. 255)` |
+| all of them | the mix of the source and the effect | `set_mix(dry, wet)`, 0 .. 255 each; `clear()` silences the lines |
+
+**The RAM** of an effect is inside the object, so it is where the object is: static, on the stack, a member. `Frames` is the length of its line, `Sample` what one value takes:
+
+| | default `Frames` | RAM | at 22050 Hz |
+| --- | --- | --- | --- |
+| `chorus<>` | `SID_CHORUS_FRAMES` 256 | 512 bytes | a delay of up to 11 ms |
+| `delay<>` | `SID_DELAY_FRAMES` 1024 | 2 KB | echoes of up to 92 ms, 46 ms with ping-pong |
+| `reverb<>` | `SID_REVERB_FRAMES` 512 | 1 KB | a small room; more frames make a larger one |
+
+- **Sizes**: give the template a size (`sid::delay<4096>`: 371 ms in 8 KB), or define the defaults for all objects of a program (`-DSID_DELAY_FRAMES=2048`). An effect object needs 64 (chorus, delay) to 160 bytes (reverb) more than its line.
+- **8 bit lines**: `sid::delay<2048, std::int8_t>` keeps the upper byte of each value - half the RAM for the same time, with the grain and the hiss of the samplers of the 90s. A value that goes round in a feedback is cut towards zero, so the echoes and the room still fade to silence.
+- **Half rate**: delay and reverb keep every second frame (the mean of the two), which doubles their time for the same RAM. Their sound reaches up to a quarter of the sample rate (5.5 kHz at 22050 Hz): dark, like tape echoes and the units of that time. The chorus keeps every frame.
+- **Stereo**: the input of an effect is the mean of left and right, its output is stereo. The sum of the source and the effect is clipped, not wrapped: leave headroom (`set_mix(200U, 90U)`) when the source is loud.
+- **The end**: when the source ends, the effect plays on until it has faded (at most `SID_FX_TAIL_MS`, 4 s), then it ends too. Around a source that never ends (the synthesizer, a song that loops) it never ends.
+- An effect does not own its source, which must stay valid while the effect plays. Integer only, no heap; per frame a few multiplications, the delay and the reverb do half their work only every second frame.
+
+[20_nineties.cpp](examples/20_nineties.cpp) plays a song with sampled drums and an organ of 64 bytes, first as it is, then through chorus, an 8 bit delay and a reverb. [21_board.cpp](examples/21_board.cpp) is the small one, written as the firmware of a board: trance pop of the late 90s where no voice is an oscillator - an FM electric piano on the hook, an FM bass on the off beats, supersaw pads and the drums of a drum machine as 13.3 KB of samples, eight voices, chorus and reverb - in 3.6 KB of RAM.
 
 ## Ring tones: RTTTL (extension)
 
@@ -487,6 +562,8 @@ Defined before the headers are included (compiler option or project configuratio
 | `SID_CHUNK_FRAMES` | 64      | frames rendered and written in one step; `output::play()` needs four times that in bytes of stack |
 | `SID_VOICES`       | 4       | voices of the synthesizer                                                                           |
 | `SID_SONG_TAIL_MS` | 2000    | longest time the last notes of a song may take to fade                                              |
+| `SID_CHORUS_FRAMES`, `SID_DELAY_FRAMES`, `SID_REVERB_FRAMES` | 256, 1024, 512 | default length of the lines of the [effects](#effects-extension) |
+| `SID_FX_TAIL_MS`   | 4000    | longest time an effect plays on after its source has ended                                          |
 
 ## Footprint
 
@@ -502,9 +579,9 @@ Measured with `arm-none-eabi-g++ -Os` 15.3, code and constant data of the librar
 
 A Cortex-M0 has no divider and no 64 bit multiplication; the routines of the compiler library for that come on top.
 
-RAM, all of it in the objects you create (no heap, no static data): `sid::output` 8 bytes, `sid::tone` 36, `sid::melody` 60, `sid::pcm` 16, `sid::synth` 440, `sid::sequencer` 476 (it contains its synth); a patch is 34 bytes of constant data. `output::play()` needs 256 bytes of stack.
+RAM, all of it in the objects you create (no heap, no static data): `sid::output` 8 bytes, `sid::tone` 36, `sid::melody` 60, `sid::pcm` 16, `sid::synth` 456, `sid::sequencer` 492 (it contains its synth); a patch is 40 bytes of constant data, a `sid::recording` 24 (plus its samples). `output::play()` needs 256 bytes of stack.
 
-The extensions (mixer, level meter, RTTTL player, sound effects, MOD player) are not in "all of it": `tools/embedded_size.sh` (and CI) prints the code size of each as its own line, and the RAM of their objects.
+The extensions (mixer, level meter, effects, RTTTL player, sound effects, MOD player) are not in "all of it": `tools/embedded_size.sh` (and CI) prints the code size of each as its own line, and the RAM of their objects.
 
 The CPU load on a microcontroller has not been measured yet. The work per frame is small - per voice a phase accumulator, a waveform and one multiplication, plus the filter - and the output of the examples is at 22050 Hz.
 
@@ -533,6 +610,8 @@ Each example is one small program in [`examples/`](examples). It writes `<name>.
 | [16_sfx](examples/16_sfx.cpp)                               | the ready sound effects, one by one and several at once; an effect of your own                           |
 | [17_mixer](examples/17_mixer.cpp)                           | a mixer: a song, sound effects and a ring tone at the same time, levels that change                      |
 | [18_meter](examples/18_meter.cpp)                           | a level meter: sound effects through a meter, the level as a bar in the logarithmic and the linear scale |
+| [20_nineties](examples/20_nineties.cpp)                     | the 90s: sampled drums and a single cycle organ, then the song through chorus, delay and reverb (stereo) |
+| [21_board](examples/21_board.cpp)                           | trance pop of the late 90s as firmware: FM piano, FM bass, supersaw and drums as samples, 8 voices       |
 
 ## Tests
 
@@ -542,7 +621,7 @@ ctest --test-dir build -C Release --output-on-failure
 build/test/sid_test --filter sid_synth       # the cases whose name starts with that
 ```
 
-55 test cases with about 10500 checks, in a harness of 100 lines without a framework ([`test/test.h`](test/test.h)).  
+78 test cases with about 11400 checks, in a harness of 100 lines without a framework ([`test/test.h`](test/test.h)).  
 The sound is measured, not compared with stored samples: pitch by the distance of the zero crossings, loudness by the peak, colour by the power at single frequencies. Every example runs as a test too. CI builds and runs all of it on Linux (GCC, Clang), Windows (MSVC) and macOS with C++11 and C++20, and compiles the library for Cortex-M0 and Cortex-M4 without exceptions and run time type information.
 
 ## Tools
@@ -553,6 +632,8 @@ The sound is measured, not compared with stored samples: pitch by the distance o
 | [`tools/embedded_size.sh`](tools/embedded_size.sh)                       | compiles the library for Cortex-M and prints the footprint table                        |
 | [`examples/data/make_invention13.py`](examples/data/make_invention13.py) | written music (LilyPond notation) to a song for the sequencer                           |
 | [`examples/data/make_clip.py`](examples/data/make_clip.py)               | computes the recorded clip of the examples (plucked strings)                            |
+| [`examples/data/make_drums.py`](examples/data/make_drums.py)             | computes the samples of example 20: kick, snare, hat and a single cycle organ           |
+| [`examples/data/make_trance.py`](examples/data/make_trance.py)           | computes the samples of example 21: FM piano and bass, a supersaw, drum machine sounds  |
 
 ## Releases
 

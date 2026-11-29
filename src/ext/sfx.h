@@ -75,43 +75,43 @@ typedef struct tag_effect {
 //                           wave                  level attack decay sustain release pulse pwm lfo: rate delay vibrato sweep glide  arpeggio     ms  mod     pitch  filter    reson. cutoff end ms       notes: key, ms
 
 // a key of a keyboard or a touch screen: a tick
-const effect click     = { { osc_noise,              110U,   0U,   10U,    0U,   10U,    0U, 0U,       0U,   0U,     0U,     0,   0U, { 0U,  0U },  0U, mod_none,  0, filter_off,  0U,    0U, 0U, 0U },   { { key::c7, 20U } } };
+const effect click     = { { osc_noise,              110U,   0U,   10U,    0U,   10U,    0U, 0U,       0U,   0U,     0U,     0,   0U, { 0U,  0U },  0U, mod_none,  0, filter_off,  0U,    0U, 0U, 0U, nullptr },   { { key::c7, 20U } } };
 
 // a step in a menu: a short high tone
-const effect blip      = { { osc_pulse,              100U,   0U,   70U,    0U,   30U,  128U, 0U,       0U,   0U,     0U,     0,   0U, { 0U,  0U },  0U, mod_none,  0, filter_off,  0U,    0U, 0U, 0U },   { { key::a5, 60U } } };
+const effect blip      = { { osc_pulse,              100U,   0U,   70U,    0U,   30U,  128U, 0U,       0U,   0U,     0U,     0,   0U, { 0U,  0U },  0U, mod_none,  0, filter_off,  0U,    0U, 0U, 0U, nullptr },   { { key::a5, 60U } } };
 
 // accepted, done: two soft tones up
-const effect confirm   = { { osc_triangle,           130U,   2U,  250U,    0U,   80U,    0U, 0U,       0U,   0U,     0U,     0,   0U, { 0U,  0U },  0U, mod_none,  0, filter_off,  0U,    0U, 0U, 0U },   { { key::e5, 80U }, { key::b5, 200U } } };
+const effect confirm   = { { osc_triangle,           130U,   2U,  250U,    0U,   80U,    0U, 0U,       0U,   0U,     0U,     0,   0U, { 0U,  0U },  0U, mod_none,  0, filter_off,  0U,    0U, 0U, 0U, nullptr },   { { key::e5, 80U }, { key::b5, 200U } } };
 
 // refused, wrong: two low buzzing tones down
-const effect error     = { { osc_saw,                110U,   2U,  200U,  180U,   40U,    0U, 0U,       0U,   0U,     0U,     0,   0U, { 0U,  0U },  0U, mod_none,  0, filter_off,  0U,    0U, 0U, 0U },   { { key::a2, 130U }, { key::f2, 260U } } };
+const effect error     = { { osc_saw,                110U,   2U,  200U,  180U,   40U,    0U, 0U,       0U,   0U,     0U,     0,   0U, { 0U,  0U },  0U, mod_none,  0, filter_off,  0U,    0U, 0U, 0U, nullptr },   { { key::a2, 130U }, { key::f2, 260U } } };
 
 // an alarm: a sawtooth with a deep, fast vibrato
-const effect alarm     = { { osc_saw,                110U,   5U,    0U,  255U,   60U,    0U, 0U,      40U,   0U,   500U,     0,   0U, { 0U,  0U },  0U, mod_none,  0, filter_off,  0U,    0U, 0U, 0U },   { { key::a4, 1500U } } };
+const effect alarm     = { { osc_saw,                110U,   5U,    0U,  255U,   60U,    0U, 0U,      40U,   0U,   500U,     0,   0U, { 0U,  0U },  0U, mod_none,  0, filter_off,  0U,    0U, 0U, 0U, nullptr },   { { key::a4, 1500U } } };
 
 // a coin: two high tones, the second rings
-const effect coin      = { { osc_pulse,              130U,   0U,  450U,    0U,  100U,  128U, 0U,       0U,   0U,     0U,     0,   0U, { 0U,  0U },  0U, mod_none,  0, filter_off,  0U,    0U, 0U, 0U },   { { key::b5, 80U }, { key::e6, 450U } } };
+const effect coin      = { { osc_pulse,              130U,   0U,  450U,    0U,  100U,  128U, 0U,       0U,   0U,     0U,     0,   0U, { 0U,  0U },  0U, mod_none,  0, filter_off,  0U,    0U, 0U, 0U, nullptr },   { { key::b5, 80U }, { key::e6, 450U } } };
 
 // a jump: a square that rises
-const effect jump      = { { osc_pulse,              130U,   0U,  260U,    0U,   40U,  128U, 0U,       0U,   0U,     0U,    70,   0U, { 0U,  0U },  0U, mod_none,  0, filter_off,  0U,    0U, 0U, 0U },   { { key::c4, 280U } } };
+const effect jump      = { { osc_pulse,              130U,   0U,  260U,    0U,   40U,  128U, 0U,       0U,   0U,     0U,    70,   0U, { 0U,  0U },  0U, mod_none,  0, filter_off,  0U,    0U, 0U, 0U, nullptr },   { { key::c4, 280U } } };
 
 // a laser: a pulse that falls four octaves in a quarter of a second
-const effect laser     = { { osc_pulse,               90U,   0U,  250U,    0U,   50U,   64U, 0U,       0U,   0U,     0U,  -190,   0U, { 0U,  0U },  0U, mod_none,  0, filter_off,  0U,    0U, 0U, 0U },   { { key::c7, 280U } } };
+const effect laser     = { { osc_pulse,               90U,   0U,  250U,    0U,   50U,   64U, 0U,       0U,   0U,     0U,  -190,   0U, { 0U,  0U },  0U, mod_none,  0, filter_off,  0U,    0U, 0U, 0U, nullptr },   { { key::c7, 280U } } };
 
 // a hit, damage: a short burst of noise that gets darker
-const effect hit       = { { osc_noise,              135U,   0U,  140U,    0U,   40U,    0U, 0U,       0U,   0U,     0U,   -80,   0U, { 0U,  0U },  0U, mod_none,  0, filter_off,  0U,    0U, 0U, 0U },   { { key::c6, 150U } } };
+const effect hit       = { { osc_noise,              135U,   0U,  140U,    0U,   40U,    0U, 0U,       0U,   0U,     0U,   -80,   0U, { 0U,  0U },  0U, mod_none,  0, filter_off,  0U,    0U, 0U, 0U, nullptr },   { { key::c6, 150U } } };
 
 // an explosion: low noise that fades slowly and gets darker
-const effect explosion = { { osc_noise,              140U,   2U, 1200U,    0U,  300U,    0U, 0U,       0U,   0U,     0U,   -18,   0U, { 0U,  0U },  0U, mod_none,  0, filter_off,  0U,    0U, 0U, 0U },   { { key::c4, 1500U } } };
+const effect explosion = { { osc_noise,              140U,   2U, 1200U,    0U,  300U,    0U, 0U,       0U,   0U,     0U,   -18,   0U, { 0U,  0U },  0U, mod_none,  0, filter_off,  0U,    0U, 0U, 0U, nullptr },   { { key::c4, 1500U } } };
 
 // a power up: an arpeggio through three octaves that climbs
-const effect power_up  = { { osc_triangle | osc_pulse, 105U, 2U,  900U,    0U,  150U,  128U, 0U,       0U,   0U,     0U,    14,   0U, { 7U, 12U }, 40U, mod_none,  0, filter_off,  0U,    0U, 0U, 0U },   { { key::c4, 1100U } } };
+const effect power_up  = { { osc_triangle | osc_pulse, 105U, 2U,  900U,    0U,  150U,  128U, 0U,       0U,   0U,     0U,    14,   0U, { 7U, 12U }, 40U, mod_none,  0, filter_off,  0U,    0U, 0U, 0U, nullptr },   { { key::c4, 1100U } } };
 
 // won, a level is done: a chord, note by note up
-const effect win       = { { osc_pulse,              110U,   2U,  400U,   90U,  150U,   96U, 0U,      60U,  15U,    30U,     0,   0U, { 0U,  0U },  0U, mod_none,  0, filter_off,  0U,    0U, 0U, 0U },   { { key::c5, 100U }, { key::e5, 100U }, { key::g5, 100U }, { key::c6, 500U } } };
+const effect win       = { { osc_pulse,              110U,   2U,  400U,   90U,  150U,   96U, 0U,      60U,  15U,    30U,     0,   0U, { 0U,  0U },  0U, mod_none,  0, filter_off,  0U,    0U, 0U, 0U, nullptr },   { { key::c5, 100U }, { key::e5, 100U }, { key::g5, 100U }, { key::c6, 500U } } };
 
 // lost, the game is over: a chord, note by note down, each one sinks
-const effect lose      = { { osc_pulse,               85U,   2U,  500U,   90U,  250U,   64U, 0U,       0U,   0U,     0U,    -3,   0U, { 0U,  0U },  0U, mod_none,  0, filter_off,  0U,    0U, 0U, 0U },   { { key::g4, 200U }, { key::e4, 200U }, { key::c4, 200U }, { key::g3, 700U } } };
+const effect lose      = { { osc_pulse,               85U,   2U,  500U,   90U,  250U,   64U, 0U,       0U,   0U,     0U,    -3,   0U, { 0U,  0U },  0U, mod_none,  0, filter_off,  0U,    0U, 0U, 0U, nullptr },   { { key::g4, 200U }, { key::e4, 200U }, { key::c4, 200U }, { key::g3, 700U } } };
 
 
 // plays effects: a source that never ends

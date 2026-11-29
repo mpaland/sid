@@ -20,7 +20,7 @@ mkdir -p "$OUT" || exit 1
 FLAGS="-std=c++11 -mthumb -Os -ffunction-sections -fdata-sections -fno-exceptions -fno-rtti -Wall -Wextra -Wshadow -Wpedantic -Werror"
 
 echo "code [bytes]             Cortex-M0  Cortex-M4"
-for part in 1 2 3 4 0 5 6 7 8 9; do
+for part in 1 2 3 4 0 5 6 7 8 9 10; do
   case $part in
     1) name="tones and melodies    " ;;
     2) name="WAV clips             " ;;
@@ -32,6 +32,7 @@ for part in 1 2 3 4 0 5 6 7 8 9; do
     7) name="ext: RTTTL player     " ;;
     8) name="ext: two sound effects" ;;
     9) name="ext: level meter      " ;;
+   10) name="ext: effects (3)      " ;;
   esac
   line="$name"
   for cpu in cortex-m0 cortex-m4; do

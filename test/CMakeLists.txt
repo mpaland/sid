@@ -13,6 +13,7 @@ add_executable(sid_test
   test_rtttl.cpp
   test_sfx.cpp
   test_jam.cpp
+  test_fx.cpp
 )
 target_link_libraries(sid_test PRIVATE sid::sid)
 sid_warnings(sid_test)

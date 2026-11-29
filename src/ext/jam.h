@@ -132,27 +132,27 @@ const std::int8_t jam_moves[16] = { -1, -1, -1, -1, -1, 1, 1, 1, 1, 1, 0, 0, -2,
 
 // lead: a square with a vibrato that sets in, a pulse of changing width, a flute, a soft sawtooth
 const patch jam_leads[4] = {
-  {                              osc_pulse,     66U,   3U,  300U,  150U,  120U,  128U,  0U,      55U,  20U,    30U,     0,   0U, { 0U,  0U },  0U, mod_none,  0, filter_off,  0U,    0U, 0U, 0U },
-  {                              osc_pulse,     48U,   3U,  300U,  160U,  120U,  112U, 32U,      35U,   0U,     0U,     0,   0U, { 0U,  0U },  0U, mod_none,  0, filter_off,  0U,    0U, 0U, 0U },
-  {                              osc_triangle,  68U,  12U,  300U,  190U,  150U,    0U,  0U,      50U,  25U,    25U,     0,   0U, { 0U,  0U },  0U, mod_none,  0, filter_off,  0U,    0U, 0U, 0U },
-  {                              osc_saw,       60U,   8U,  250U,  150U,  110U,    0U,  0U,      55U,  25U,    20U,     0,   0U, { 0U,  0U },  0U, mod_none,  0, filter_off,  0U,    0U, 0U, 0U }
+  {                              osc_pulse,     66U,   3U,  300U,  150U,  120U,  128U,  0U,      55U,  20U,    30U,     0,   0U, { 0U,  0U },  0U, mod_none,  0, filter_off,  0U,    0U, 0U, 0U, nullptr },
+  {                              osc_pulse,     48U,   3U,  300U,  160U,  120U,  112U, 32U,      35U,   0U,     0U,     0,   0U, { 0U,  0U },  0U, mod_none,  0, filter_off,  0U,    0U, 0U, 0U, nullptr },
+  {                              osc_triangle,  68U,  12U,  300U,  190U,  150U,    0U,  0U,      50U,  25U,    25U,     0,   0U, { 0U,  0U },  0U, mod_none,  0, filter_off,  0U,    0U, 0U, 0U, nullptr },
+  {                              osc_saw,       60U,   8U,  250U,  150U,  110U,    0U,  0U,      55U,  25U,    20U,     0,   0U, { 0U,  0U },  0U, mod_none,  0, filter_off,  0U,    0U, 0U, 0U, nullptr }
 };
 
 // bass: a triangle, a narrow pulse, a sawtooth
 const patch jam_basses[3] = {
-  {                              osc_triangle,  66U,   2U,  300U,  150U,   60U,    0U,  0U,       0U,   0U,     0U,     0,   0U, { 0U,  0U },  0U, mod_none,  0, filter_off,  0U,    0U, 0U, 0U },
-  {                              osc_pulse,     44U,   2U,  200U,  120U,   50U,   64U,  0U,       0U,   0U,     0U,     0,   0U, { 0U,  0U },  0U, mod_none,  0, filter_off,  0U,    0U, 0U, 0U },
-  {                              osc_saw,       58U,   2U,  200U,  120U,   50U,    0U,  0U,       0U,   0U,     0U,     0,   0U, { 0U,  0U },  0U, mod_none,  0, filter_off,  0U,    0U, 0U, 0U }
+  {                              osc_triangle,  66U,   2U,  300U,  150U,   60U,    0U,  0U,       0U,   0U,     0U,     0,   0U, { 0U,  0U },  0U, mod_none,  0, filter_off,  0U,    0U, 0U, 0U, nullptr },
+  {                              osc_pulse,     44U,   2U,  200U,  120U,   50U,   64U,  0U,       0U,   0U,     0U,     0,   0U, { 0U,  0U },  0U, mod_none,  0, filter_off,  0U,    0U, 0U, 0U, nullptr },
+  {                              osc_saw,       58U,   2U,  200U,  120U,   50U,    0U,  0U,       0U,   0U,     0U,     0,   0U, { 0U,  0U },  0U, mod_none,  0, filter_off,  0U,    0U, 0U, 0U, nullptr }
 };
 
 // chords: all notes of a chord on one voice as a fast arpeggio (the jam sets the notes), and one note at a time
-const patch jam_chords_fast  = { osc_pulse,     26U,   2U,  500U,  110U,  150U,   96U, 32U,       8U,   0U,     0U,     0,   0U, { 4U,  7U }, 22U, mod_none,  0, filter_off,  0U,    0U, 0U, 0U };
-const patch jam_chords_plain = { osc_pulse,     32U,   1U,  220U,    0U,   90U,   96U,  0U,       0U,   0U,     0U,     0,   0U, { 0U,  0U },  0U, mod_none,  0, filter_off,  0U,    0U, 0U, 0U };
+const patch jam_chords_fast  = { osc_pulse,     26U,   2U,  500U,  110U,  150U,   96U, 32U,       8U,   0U,     0U,     0,   0U, { 4U,  7U }, 22U, mod_none,  0, filter_off,  0U,    0U, 0U, 0U, nullptr };
+const patch jam_chords_plain = { osc_pulse,     32U,   1U,  220U,    0U,   90U,   96U,  0U,       0U,   0U,     0U,     0,   0U, { 0U,  0U },  0U, mod_none,  0, filter_off,  0U,    0U, 0U, 0U, nullptr };
 
 // drums: a triangle that falls, noise that gets darker, a tick of bright noise
-const patch jam_kick         = { osc_triangle,  66U,   0U,  140U,    0U,   40U,    0U,  0U,       0U,   0U,     0U,  -300,   0U, { 0U,  0U },  0U, mod_none,  0, filter_off,  0U,    0U, 0U, 0U };
-const patch jam_snare        = { osc_noise,     50U,   0U,  110U,    0U,   40U,    0U,  0U,       0U,   0U,     0U,   -60,   0U, { 0U,  0U },  0U, mod_none,  0, filter_off,  0U,    0U, 0U, 0U };
-const patch jam_hat          = { osc_noise,     22U,   0U,   35U,    0U,   20U,    0U,  0U,       0U,   0U,     0U,     0,   0U, { 0U,  0U },  0U, mod_none,  0, filter_off,  0U,    0U, 0U, 0U };
+const patch jam_kick         = { osc_triangle,  66U,   0U,  140U,    0U,   40U,    0U,  0U,       0U,   0U,     0U,  -300,   0U, { 0U,  0U },  0U, mod_none,  0, filter_off,  0U,    0U, 0U, 0U, nullptr };
+const patch jam_snare        = { osc_noise,     50U,   0U,  110U,    0U,   40U,    0U,  0U,       0U,   0U,     0U,   -60,   0U, { 0U,  0U },  0U, mod_none,  0, filter_off,  0U,    0U, 0U, 0U, nullptr };
+const patch jam_hat          = { osc_noise,     22U,   0U,   35U,    0U,   20U,    0U,  0U,       0U,   0U,     0U,     0,   0U, { 0U,  0U },  0U, mod_none,  0, filter_off,  0U,    0U, 0U, 0U, nullptr };
 
 } // namespace detail
 

@@ -45,12 +45,12 @@ namespace bach {
 // the instruments
 const sid::patch patches[] = {
   // wave            level attack decay sustain release pulse pwm  lfo: rate delay vibrato  sweep glide  arpeggio     ms  mod            pitch  filter           reson. cutoff end  ms
-  { sid::osc_pulse,    66U,    2U, 180U,  150U,   220U,   80U, 30U,      45U,  30U,    14U,     0,   0U, { 0U, 0U },  0U, sid::mod_none,     0, sid::filter_off,    0U,    0U,   0U,   0U },   // lead
-  { sid::osc_saw,      90U,    1U, 140U,  120U,   200U,    0U,  0U,       0U,   0U,     0U,     0,   0U, { 0U, 0U },  0U, sid::mod_none,     0, sid::filter_low,  150U, 2400U, 600U, 120U },   // bass
-  { sid::osc_pulse,    20U,    4U, 180U,  130U,   220U,  128U,  0U,       0U,   0U,     0U,     0,   0U, { 0U, 0U },  0U, sid::mod_none,     0, sid::filter_off,    0U,    0U,   0U,   0U },   // echo
-  { sid::osc_triangle, 110U,   0U, 140U,    0U,    40U,    0U,  0U,       0U,   0U,     0U,  -280,   0U, { 0U, 0U },  0U, sid::mod_none,     0, sid::filter_off,    0U,    0U,   0U,   0U },   // kick
-  { sid::osc_noise,    56U,    0U, 120U,    0U,    40U,    0U,  0U,       0U,   0U,     0U,   -50,   0U, { 0U, 0U },  0U, sid::mod_none,     0, sid::filter_off,    0U,    0U,   0U,   0U },   // snare
-  { sid::osc_noise,    26U,    0U,  35U,    0U,    20U,    0U,  0U,       0U,   0U,     0U,     0,   0U, { 0U, 0U },  0U, sid::mod_none,     0, sid::filter_off,    0U,    0U,   0U,   0U }    // hat
+  { sid::osc_pulse,    66U,    2U, 180U,  150U,   220U,   80U, 30U,      45U,  30U,    14U,     0,   0U, { 0U, 0U },  0U, sid::mod_none,     0, sid::filter_off,    0U,    0U,   0U,   0U, nullptr },   // lead
+  { sid::osc_saw,      90U,    1U, 140U,  120U,   200U,    0U,  0U,       0U,   0U,     0U,     0,   0U, { 0U, 0U },  0U, sid::mod_none,     0, sid::filter_low,  150U, 2400U, 600U, 120U, nullptr },   // bass
+  { sid::osc_pulse,    20U,    4U, 180U,  130U,   220U,  128U,  0U,       0U,   0U,     0U,     0,   0U, { 0U, 0U },  0U, sid::mod_none,     0, sid::filter_off,    0U,    0U,   0U,   0U, nullptr },   // echo
+  { sid::osc_triangle, 110U,   0U, 140U,    0U,    40U,    0U,  0U,       0U,   0U,     0U,  -280,   0U, { 0U, 0U },  0U, sid::mod_none,     0, sid::filter_off,    0U,    0U,   0U,   0U, nullptr },   // kick
+  { sid::osc_noise,    56U,    0U, 120U,    0U,    40U,    0U,  0U,       0U,   0U,     0U,   -50,   0U, { 0U, 0U },  0U, sid::mod_none,     0, sid::filter_off,    0U,    0U,   0U,   0U, nullptr },   // snare
+  { sid::osc_noise,    26U,    0U,  35U,    0U,    20U,    0U,  0U,       0U,   0U,     0U,     0,   0U, { 0U, 0U },  0U, sid::mod_none,     0, sid::filter_off,    0U,    0U,   0U,   0U, nullptr }    // hat
 };
 
 // the patterns: { key, patch } per step; key 0 = the note goes on (sid::key::hold), 1 = it ends (sid::key::off)
