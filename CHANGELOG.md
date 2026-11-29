@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.2.0](https://github.com/mpaland/sid/compare/v1.1.0...v1.2.0) (2026-11-29)
+
+
+### Features
+
+* **ext:** Added the fx extension with chorus, delay and reverb, and sampled waveforms (osc_sample) in the synthesizer, with tests and examples ([7da3829](https://github.com/mpaland/sid/commit/7da382922568b8cbe7b471c85e83f539736db25f))
+* **ext:** Added the jam extension, music made of a seed on the synthesizer, with tests and example ([a26836b](https://github.com/mpaland/sid/commit/a26836b161b9c3734b9aa0855f69101b0bfaff41))
+
 ## [1.1.0](https://github.com/mpaland/sid/compare/v1.0.0...v1.1.0) (2026-11-27)
 
 
