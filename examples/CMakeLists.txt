@@ -27,6 +27,7 @@ set(SID_EXAMPLES
   19_jam
   20_nineties
   21_board
+  22_midi_player
 )
 
 file(MAKE_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/wav")

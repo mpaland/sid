@@ -40,10 +40,10 @@ And here we are:
 - **The 90s on top**: short recorded samples (drums, a voice, an instrument) as a waveform of the synthesizer, pitched by the key, through envelope and filter - and the effect units of that time: **chorus**, **delay** and **reverb**, with RAM you choose (3.5 KB for all three by default, half with 8 bit delay lines)
 - **A sequencer** that plays songs written as patterns, the way the tunes of that time were made. A song is constant data: 46 seconds of four voice music take 3.3 KB of flash
 - **Everything is a source**: tones, clips, the synthesizer and your own generators and effects all implement one function and are played the same way
-- **Extensions**, each one header to include when it is needed: a mixer that plays several sources at once (music with sound effects), a level meter for a VU display or a bar of LEDs, effects (chorus, delay, reverb), ring tones as text (**RTTTL**), ready sound effects for games and devices, and **a player for MOD files**
+- **Extensions**, each one header to include when it is needed: a mixer that plays several sources at once (music with sound effects), a level meter for a VU display or a bar of LEDs, effects (chorus, delay, reverb), ring tones as text (**RTTTL**), ready sound effects for games and devices, **a player for MOD files** and **a player for MIDI files** with the instruments of General MIDI as patches of the synthesizer
 - **One small interface to port**: three functions (`start`, `write`, `stop`) connect the library to a DAC, a codec, an I2S or PDM output, a sound card or a file. Ready devices: WAV file, Windows sound output, raw PCM for a pipe
 - **HEADER ONLY**, no module compilation; platform and CPU independent, NO dependencies, NO heap, NO `float`, no exceptions, no run time type information - clean C++11
-- Small: the whole library is 4.3 KB of code on a Cortex-M4, the synthesizer needs 456 bytes of RAM ([footprint](#footprint))
+- Small: the whole library is 4.3 KB of code on a Cortex-M4, the synthesizer needs 472 bytes of RAM ([footprint](#footprint))
 - Band limited sawtooth and pulse waves, so high notes stay clean at the low sample rates of small outputs
 - The same sound everywhere: integer arithmetic only, so nothing depends on the floating point of a platform - the MSVC and the GCC build write identical files
 - Tested: the sound is measured in the tests (pitch, loudness, spectrum), built and run with MSVC, GCC and Clang and cross compiled for Cortex-M on every commit
@@ -176,6 +176,7 @@ the include path. Nothing to compile.
 | [`src/ext/rtttl.h`](src/ext/rtttl.h) | extension, not in `sid.h`: `sid::rtttl::player`, ring tones as text (RTTTL), `sid::play_rtttl()`                                  |
 | [`src/ext/sfx.h`](src/ext/sfx.h)     | extension, not in `sid.h`: `sid::sfx::player` and 13 ready sound effects, `sid::play_sfx()`                                       |
 | [`src/ext/mod.h`](src/ext/mod.h)     | extension, not in `sid.h`: `sid::mod::player`, a player for MOD files (ProTracker, 4 channels), `sid::play_mod()`                 |
+| [`src/ext/midi.h`](src/ext/midi.h)   | extension, not in `sid.h`: `sid::midi::player`, a player for MIDI files (format 0 and 1), `sid::midi::general`, `sid::play_midi()` |
 
 ## Sources and the output
 
@@ -212,7 +213,7 @@ Tones fade in and out over 4 ms, so they do not click. A frequency of half the s
 
 ## The synthesizer
 
-`sid::synth` has `SID_VOICES` voices (4). `note_on(voice, patch, key)` starts a note, `note_off(voice)` lets it fade (its release). Keys count 12 per octave, `sid::key::a4` = 69 = 440 Hz. What a note sounds like is a **patch** - a plain struct, so the instruments of a tune are constant data:
+`sid::synth` has `SID_VOICES` voices (4). `note_on(voice, patch, key)` starts a note, `note_off(voice)` lets it fade (its release). Keys count 12 per octave, `sid::key::a4` = 69 = 440 Hz. `bend(voice, offset)` bends the pitch of a voice the way the wheel of a keyboard does, in 1 / 256 of a semitone and up to two octaves; the bend stays until it is set again. What a note sounds like is a **patch** - a plain struct, so the instruments of a tune are constant data:
 
 | Field                                     | Unit            | What it does                                                                                                                                                                                         |
 | ----------------------------------------- | --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -323,6 +324,32 @@ sid::play_mod(out, file, size);                                   // the same in
 - A finetune other than 0 is computed, not taken from the 576 periods of ProTracker; a period can differ by 1 or 2 from its table (a few cents). Not supported: MOD files of 6, 8 or more channels and the old ones with 15 samples.
 
 [14_mod_player.cpp](examples/14_mod_player.cpp) plays a file given on its command line (`--play` live on Windows); without one it plays a short tune it makes as a MOD file in memory.
+
+## MIDI player (extension)
+
+[`src/ext/midi.h`](src/ext/midi.h) plays Standard MIDI Files (`.mid`, format 0 and 1), the music files of the PCs and keyboards of the 90s. A MIDI file has no sound of its own, only the notes: the sound is that of the synthesizer. Like a MOD file it is played from where it is, in the flash or in RAM; nothing is copied. It is not part of `sid.h`, include it on its own:
+
+```cpp
+#define SID_VOICES 16U                                            // before the first include of sid, see "Voices"
+#include "sid/src/ext/midi.h"
+
+sid::midi::info tune;
+if (sid::midi::parse(file, size, tune) && out.open(22050U)) {     // false: no MIDI file of format 0 or 1
+  sid::midi::player music(out.rate(), tune);                      // a source; (rate, tune, loops, sounds)
+  out.play(music);                                                // or in slices: out.play(music, 100U)
+}
+sid::play_midi(out, file, size);                                  // the same in one line, on an open output
+```
+
+- **Sounds**: a `sid::midi::bank` has a patch for the programs (the instruments) of General MIDI and a drum for the keys of the drum channel (10). The bank of the header, `sid::midi::general`, has 16 patches, one for each family of 8 programs - pianos, bells, organs, guitars, basses, strings, ensembles, brass, reeds, flutes, synth leads, pads and effects, plucked and percussive instruments, noises - and 8 drums for the 47 keys of the drum kit: 1 KB of constant data. A piece sounds the way a home computer would have played it. A bank of your own is a constant: its `count` patches are spread over the 128 programs, so there can be one for each, and patches of `osc_sample` make instruments of recordings.
+- **Voices**: a MIDI file plays as many notes at a time as it likes, the synthesizer has `SID_VOICES`. When all are busy a new note takes the voice whose note has ended the longest time ago, else that of the oldest note. A file of a few parts is fine with the 4 voices of the default, most files want 8 to 16.
+- **What is played**: notes with their velocity, programs, the pitch bend and its range (RPN 0), tempo changes and the controllers 1 (modulation: a vibrato), 7 (volume), 11 (expression), 64 (the pedal that holds notes), 120 and 123 (all notes off) and 121 (reset). The loudness goes by the square of velocity, volume and expression, as General MIDI asks for. The mix is that of the synthesizer: it is clipped when very many loud notes meet.
+- **What is not**: pan (the synthesizer is mono), the sends to reverb and chorus (the [effects](#effects-extension) around the player are a room for all of it), aftertouch and system exclusive messages. Files of format 2 and files whose time is in frames per second (SMPTE) are refused by `parse()`.
+- **Tracks**: of a file of format 1 the first `SID_MIDI_TRACKS` tracks (24) play, the tracks behind them are mute. A track takes 16 bytes of RAM: a product that plays its own files of format 0 sets it to 1. A file that is cut off or broken plays as far as it goes.
+- **The end**: a song ends after its last event, when the last notes have faded (`SID_MIDI_TAIL_MS` at most). `loops` plays it several times, 0 for ever. `ticks()` says where the song is (`info::division` ticks are a quarter note), `ended()` that it is over.
+- The player takes about 1.3 KB of RAM with the defaults: its synthesizer, the 16 channels and 24 tracks.
+
+[22_midi_player.cpp](examples/22_midi_player.cpp) plays a file given on its command line (`--play` live on Windows) on 16 voices; without one it plays a short tune it makes as a MIDI file in memory.
 
 ## Mixer (extension)
 
@@ -564,6 +591,8 @@ Defined before the headers are included (compiler option or project configuratio
 | `SID_SONG_TAIL_MS` | 2000    | longest time the last notes of a song may take to fade                                              |
 | `SID_CHORUS_FRAMES`, `SID_DELAY_FRAMES`, `SID_REVERB_FRAMES` | 256, 1024, 512 | default length of the lines of the [effects](#effects-extension) |
 | `SID_FX_TAIL_MS`   | 4000    | longest time an effect plays on after its source has ended                                          |
+| `SID_MIDI_TRACKS`  | 24      | tracks of a MIDI file that play, 16 bytes of the [MIDI player](#midi-player-extension) each         |
+| `SID_MIDI_TAIL_MS` | 2000    | longest time the last notes of a MIDI file may take to fade                                         |
 
 ## Footprint
 
@@ -579,9 +608,9 @@ Measured with `arm-none-eabi-g++ -Os` 15.3, code and constant data of the librar
 
 A Cortex-M0 has no divider and no 64 bit multiplication; the routines of the compiler library for that come on top.
 
-RAM, all of it in the objects you create (no heap, no static data): `sid::output` 8 bytes, `sid::tone` 36, `sid::melody` 60, `sid::pcm` 16, `sid::synth` 456, `sid::sequencer` 492 (it contains its synth); a patch is 40 bytes of constant data, a `sid::recording` 24 (plus its samples). `output::play()` needs 256 bytes of stack.
+RAM, all of it in the objects you create (no heap, no static data): `sid::output` 8 bytes, `sid::tone` 36, `sid::melody` 60, `sid::pcm` 16, `sid::synth` 472, `sid::sequencer` 508 (it contains its synth); a patch is 40 bytes of constant data, a `sid::recording` 24 (plus its samples). `output::play()` needs 256 bytes of stack.
 
-The extensions (mixer, level meter, effects, RTTTL player, sound effects, MOD player) are not in "all of it": `tools/embedded_size.sh` (and CI) prints the code size of each as its own line, and the RAM of their objects.
+The extensions (mixer, level meter, effects, RTTTL player, sound effects, MOD player, MIDI player) are not in "all of it": `tools/embedded_size.sh` (and CI) prints the code size of each as its own line, and the RAM of their objects.
 
 The CPU load on a microcontroller has not been measured yet. The work per frame is small - per voice a phase accumulator, a waveform and one multiplication, plus the filter - and the output of the examples is at 22050 Hz.
 
@@ -612,6 +641,7 @@ Each example is one small program in [`examples/`](examples). It writes `<name>.
 | [18_meter](examples/18_meter.cpp)                           | a level meter: sound effects through a meter, the level as a bar in the logarithmic and the linear scale |
 | [20_nineties](examples/20_nineties.cpp)                     | the 90s: sampled drums and a single cycle organ, then the song through chorus, delay and reverb (stereo) |
 | [21_board](examples/21_board.cpp)                           | trance pop of the late 90s as firmware: FM piano, FM bass, supersaw and drums as samples, 8 voices       |
+| [22_midi_player](examples/22_midi_player.cpp)               | a MIDI file from the command line, or a tune made in memory, on 16 voices with the sounds of General MIDI |
 
 ## Tests
 
@@ -621,7 +651,7 @@ ctest --test-dir build -C Release --output-on-failure
 build/test/sid_test --filter sid_synth       # the cases whose name starts with that
 ```
 
-78 test cases with about 11400 checks, in a harness of 100 lines without a framework ([`test/test.h`](test/test.h)).  
+91 test cases with about 19000 checks, in a harness of 100 lines without a framework ([`test/test.h`](test/test.h)).  
 The sound is measured, not compared with stored samples: pitch by the distance of the zero crossings, loudness by the peak, colour by the power at single frequencies. Every example runs as a test too. CI builds and runs all of it on Linux (GCC, Clang), Windows (MSVC) and macOS with C++11 and C++20, and compiles the library for Cortex-M0 and Cortex-M4 without exceptions and run time type information.
 
 ## Tools

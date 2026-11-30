@@ -35,7 +35,8 @@
 //        sequencer, 0 = all of it. The extensions are not in 'all of it': 5 = the MOD player (ext/mod.h),
 //        6 = the mixer with two tones (ext/mixer.h), 7 = the RTTTL player (ext/rtttl.h), 8 = two sound effects
 //        (ext/sfx.h), 9 = the level meter around a tone (ext/meter.h), 10 = chorus, delay and reverb around a tone
-//        (ext/fx.h). With -DSID_EMBEDDED_SIZES the sizes of the objects (RAM) are in the symbols size_of_...
+//        (ext/fx.h), 11 = the MIDI player with its sounds (ext/midi.h). With -DSID_EMBEDDED_SIZES the sizes of the
+//        objects (RAM) are in the symbols size_of_...
 //        (tools/embedded_size.sh prints all of it as a table).
 //
 ///////////////////////////////////////////////////////////////////////////////
@@ -44,6 +45,7 @@
 #include "../src/ext/fx.h"
 #include "../src/ext/mod.h"
 #include "../src/ext/meter.h"
+#include "../src/ext/midi.h"
 #include "../src/ext/mixer.h"
 #include "../src/ext/rtttl.h"
 #include "../src/ext/sfx.h"
@@ -71,6 +73,7 @@ extern const char size_of_recording[sizeof(sid::recording)];
 extern const char size_of_chorus[sizeof(sid::chorus<>)];
 extern const char size_of_delay[sizeof(sid::delay<>)];
 extern const char size_of_reverb[sizeof(sid::reverb<>)];
+extern const char size_of_midi_player[sizeof(sid::midi::player)];
 const char size_of_output[sizeof(sid::output)]       = { 0 };
 const char size_of_tone[sizeof(sid::tone)]           = { 0 };
 const char size_of_melody[sizeof(sid::melody)]       = { 0 };
@@ -88,6 +91,7 @@ const char size_of_recording[sizeof(sid::recording)]   = { 0 };
 const char size_of_chorus[sizeof(sid::chorus<>)]       = { 0 };
 const char size_of_delay[sizeof(sid::delay<>)]         = { 0 };
 const char size_of_reverb[sizeof(sid::reverb<>)]       = { 0 };
+const char size_of_midi_player[sizeof(sid::midi::player)] = { 0 };
 #endif
 
 // what an application has: a device, a clip, patches and a song
@@ -99,6 +103,8 @@ extern const sid::song      embedded_song;
 extern const std::uint8_t   embedded_mod[];
 extern const std::size_t    embedded_mod_size;
 extern const char           embedded_rtttl[];
+extern const std::uint8_t   embedded_midi[];
+extern const std::size_t    embedded_midi_size;
 extern std::uint32_t        embedded_level;       // what the display of the application shows
 
 bool sid_embedded(sid::device& dev);
@@ -156,6 +162,9 @@ bool sid_embedded(sid::device& dev)
   sid::delay<>  echo(out.rate(), wide);
   sid::reverb<> room(out.rate(), echo);
   ok = ok && out.play(room);
+#endif
+#if (SID_EMBEDDED_PART == 11)
+  ok = ok && sid::play_midi(out, embedded_midi, embedded_midi_size);
 #endif
   out.close();
   return ok;

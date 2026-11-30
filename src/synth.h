@@ -36,6 +36,7 @@
 //        The sound of a note is a patch: a constant struct, so the instruments of a tune live in the flash.
 //          note_on(voice, patch, key)  starts a note, key = 12 per octave, key::a4 = 69 = 440 Hz
 //          note_off(voice)             the note goes into its release
+//          bend(voice, offset)         bends the pitch of the voice, the wheel of a keyboard
 //        The synth is a source that never ends: render() always fills all frames (silence when nothing plays).
 //        A tune that ends is a sid::sequencer (sequencer.h), which owns a synth and plays a song on it.
 //        Sawtooth and pulse are band limited (the edges are smoothed over two samples), so high notes stay clean
@@ -242,6 +243,7 @@ private:
     std::int32_t    pitch;          // [1 / 256 semitone], on its way to the target
     std::int32_t    target;         // pitch of the note
     std::int32_t    slide;          // pitch sweep so far [1 / 65536 semitone]
+    std::int32_t    bend;           // offset set by bend() [1 / 256 semitone]
     std::uint32_t   glide;          // [ms] left to the target
     std::uint32_t   age;            // [ms] since note_on
     std::uint32_t   lfo;            // phase of the LFO
@@ -269,6 +271,7 @@ private:
   static const std::int32_t  envelope_full = 1L << 24U;
   static const std::int32_t  envelope_end  = 1L << 14U;     // -60 dB: a falling note ends here
   static const std::int32_t  slide_max     = 127L * 65536L; // [1 / 65536 semitone]
+  static const std::int32_t  bend_max      = 24L * 256L;    // [1 / 256 semitone]: two octaves
 
 public:
   /**
@@ -331,7 +334,7 @@ public:
       // a recording starts at its first frame, with its step at once (not with the next ms)
       v.pos   = 0U;
       v.phase = 0U;
-      v.step  = (sound.pcm != nullptr) ? sample_step(*sound.pcm, v.pitch) : 0U;
+      v.step  = (sound.pcm != nullptr) ? sample_step(*sound.pcm, v.pitch + v.bend) : 0U;
     }
     if (sound.filter != filter_off) {
       // the filter is one for all voices: the last note that uses it sets it
@@ -356,6 +359,22 @@ public:
   }
 
   
+  /**
+   * Bend the pitch of a voice, as the wheel of a keyboard does. The offset stays until it is set again: it is
+   * the pitch of the note that sounds and of the notes that follow on the voice
+   * \param index Voice
+   * \param offset [1 / 256 semitone]: 256 = a semitone up, -512 = a whole tone down, 0 = no bend; two octaves
+   *               up or down at most
+   */
+  void bend(std::size_t index, std::int32_t offset)
+  {
+    if (index < SID_VOICES) {
+      const std::int32_t limit = bend_max;      // a value, so bend_max needs no definition
+      voice_[index].bend = (offset > limit) ? limit : ((offset < -limit) ? -limit : offset);
+    }
+  }
+
+
   // end the notes of all voices
   void all_off()
   {
@@ -720,7 +739,7 @@ private:
       }
       v.slide += (static_cast<std::int32_t>(sound.sweep) * 8192) / 125;     // 65536 / 1000 per semitone / s
       v.slide = (v.slide > slide_max) ? slide_max : ((v.slide < -slide_max) ? -slide_max : v.slide);
-      std::int32_t pitch = v.pitch + (v.slide / 256);
+      std::int32_t pitch = v.pitch + (v.slide / 256) + v.bend;
       if (sound.arp_ms != 0U) {
         const std::uint32_t arp_step = (v.age / sound.arp_ms) % 3U;
         if (arp_step != 0U) {

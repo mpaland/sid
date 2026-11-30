@@ -459,6 +459,40 @@ TEST_CASE(sid_synth_pitch_moves)
 }
 
 
+TEST_CASE(sid_synth_bend)
+{
+  // the bend of a voice moves the note that sounds, within a ms: an octave up, a whole tone down, and back
+  const sid::patch p = plain(sid::osc_triangle);
+  sid::synth s(RATE);
+  s.note_on(0U, p, sid::key::a4);
+  CHECK(near(frequency(take(s, 300U)), 440.0, 0.5));
+  s.bend(0U, 12 * 256);
+  CHECK(near(frequency(cut(take(s, 300U), 5U, 300U)), 880.0, 0.6));
+  s.bend(0U, -512);
+  CHECK(near(frequency(cut(take(s, 300U), 5U, 300U)), 392.0, 0.5));
+  s.bend(0U, 0);
+  CHECK(near(frequency(cut(take(s, 300U), 5U, 300U)), 440.0, 0.5));
+
+  // it stays for the notes that follow on the voice, and it is the bend of that voice only
+  s.bend(0U, 256);
+  s.note_on(0U, p, sid::key::a3);
+  CHECK(near(frequency(take(s, 300U)), 233.08, 0.4));
+  s.note_off(0U);
+  (void)take(s, 100U);
+  s.note_on(1U, p, sid::key::a4);
+  CHECK(near(frequency(cut(take(s, 300U), 5U, 300U)), 440.0, 0.5));
+
+  // two octaves at most, and a voice that does not exist does no harm
+  sid::synth wide(RATE);
+  wide.bend(0U, 100 * 256);
+  wide.bend(SID_VOICES, 256);
+  wide.note_on(0U, p, sid::key::a3);
+  CHECK(near(frequency(take(wide, 300U)), 880.0, 0.6));
+  wide.bend(0U, -100 * 256);
+  CHECK(near(frequency(cut(take(wide, 300U), 5U, 300U)), 55.0, 0.2));
+}
+
+
 TEST_CASE(sid_synth_modulation)
 {
   // ring modulation: a4 times a triangle a fifth above gives sum and difference, not the note
@@ -975,28 +1009,47 @@ TEST_CASE(sid_synth_sample_pitch)
 }
 
 
+TEST_CASE(sid_synth_sample_bend)
+{
+  // a recording is bent like an oscillator, from its first frame on
+  const std::vector<std::uint8_t> data = recorded_sine(10U, 16U);
+  const sid::recording r = recording_of(data, 16U, true);
+  const sid::patch     p = sampled(r);
+  sid::synth s(RATE);
+  s.bend(0U, 7 * 256);
+  s.note_on(0U, p, sid::key::a4);
+  const sound fifth = take(s, 400U);
+  CHECK(near(frequency(cut(fifth, 0U, 20U)), 659.26, 12.0));
+  CHECK(near(frequency(cut(fifth, 50U, 400U)), 659.26, 1.0));
+  s.bend(0U, 0);
+  CHECK(near(frequency(cut(take(s, 300U), 5U, 300U)), 440.0, 0.5));
+}
+
+
 TEST_CASE(sid_synth_sample_once_and_loop)
 {
   // a recording that plays once ends the note with its last frame (100 ms), the voice is free; a loop goes on
   const std::vector<std::uint8_t> data = recorded_sine(44U, 16U);      // 1408 frames: 100 ms
   const sid::recording once = recording_of(data, 16U, false);
   const sid::recording loop = recording_of(data, 16U, true);
+  const sid::patch     single = sampled(once);      // a patch stays valid while its note sounds
+  const sid::patch     looped = sampled(loop);
 
   sid::synth s(RATE);
-  s.note_on(0U, sampled(once), sid::key::a4);
+  s.note_on(0U, single, sid::key::a4);
   const sound a = take(s, 200U);
   CHECK(peak(cut(a, 10U, 95U)) > 25000);
   CHECK_EQ(peak(cut(a, 102U, 200U)), 0);
   CHECK(s.silent());
 
   // an octave higher it is over in half the time
-  s.note_on(0U, sampled(once), sid::key::a5);
+  s.note_on(0U, single, sid::key::a5);
   const sound b = take(s, 100U);
   CHECK(peak(cut(b, 10U, 45U)) > 25000);
   CHECK_EQ(peak(cut(b, 52U, 100U)), 0);
 
   sid::synth t(RATE);
-  t.note_on(0U, sampled(loop), sid::key::a4);
+  t.note_on(0U, looped, sid::key::a4);
   const sound c = take(t, 1000U);
   CHECK(peak(cut(c, 900U, 1000U)) > 25000);
   CHECK(near(frequency(cut(c, 500U, 1000U)), 440.0, 0.5));
@@ -1020,15 +1073,17 @@ TEST_CASE(sid_synth_sample_part)
   sid::recording part = recording_of(data, 8U, false);
   part.data   = &data[704];      // from 50 ms
   part.length = 704U;            // for 50 ms
+  const sid::patch first = sampled(part);      // a patch stays valid while its note sounds
   sid::synth s(RATE);
-  s.note_on(0U, sampled(part), sid::key::a4);
+  s.note_on(0U, first, sid::key::a4);
   const sound a = take(s, 100U);
   CHECK(peak(cut(a, 5U, 45U)) > 25000);
   CHECK_EQ(peak(cut(a, 52U, 100U)), 0);
 
   part.loop_start  = 600U;
   part.loop_length = 200U;       // reaches over the end
-  s.note_on(0U, sampled(part), sid::key::a4);
+  const sid::patch second = sampled(part);
+  s.note_on(0U, second, sid::key::a4);
   CHECK_EQ(peak(cut(take(s, 100U), 52U, 100U)), 0);
 }
 

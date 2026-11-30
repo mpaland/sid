@@ -8,6 +8,7 @@ add_executable(sid_test
   test_synth.cpp
   test_port.cpp
   test_mod.cpp
+  test_midi.cpp
   test_meter.cpp
   test_mixer.cpp
   test_rtttl.cpp
