@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.3.0](https://github.com/mpaland/sid/compare/v1.2.0...v1.3.0) (2026-11-30)
+
+
+### Features
+
+* **ext:** Added the midi extension, a player for MIDI files with the sounds of General MIDI on the synthesizer, and pitch bend (synth::bend), with tests and example ([64fa5a5](https://github.com/mpaland/sid/commit/64fa5a58174eec94a21f0fc25d7449c230958eeb))
+
 ## [1.2.0](https://github.com/mpaland/sid/compare/v1.1.0...v1.2.0) (2026-11-29)
 
 
