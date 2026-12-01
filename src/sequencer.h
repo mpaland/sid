@@ -149,6 +149,23 @@ public:
   bool ended() const
   { return ended_; }
 
+  /**
+   * Jump to the start of a row: the next frames rendered are the first step of that row, the notes that sound
+   * are released (they fade with their patch). A song that has ended stays ended. The rounds left do not change.
+   * \param row Row of the song, 0 .. rows - 1 (wraps)
+   */
+  void seek(std::size_t row)
+  {
+    if (ended_) {
+      return;
+    }
+    synth_.all_off();
+    row_      = row % song_.rows;
+    step_     = 0U;
+    left_     = 0U;
+    fraction_ = 0U;
+  }
+
 private:
   // the next piece of the song: a step, or 10 ms of the fading end; \return false when the song has ended
   bool next()

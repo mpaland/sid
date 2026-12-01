@@ -1234,6 +1234,60 @@ TEST_CASE(sid_sequencer_position)
 }
 
 
+TEST_CASE(sid_sequencer_seek)
+{
+  // three rows of 4 steps of 100 ms: a4 held, e5 held, rests (holds without a note)
+  static const sid::slot order[] = { { 2U, 0 }, { 1U, 0 }, { 3U, 0 } };
+  static const sid::song tune = { song_patches, song_patterns, order, 3U, 1U, 4U, 100U };
+  // the next frames of a source (left channel)
+  const auto next = [](sid::source& src, std::size_t frames) {
+    sound all;
+    std::vector<std::int16_t> part(frames * 2U);
+    const std::size_t n = src.render(&part[0], frames);
+    for (std::size_t i = 0U; i < n; ++i) {
+      all.push_back(part[i * 2U]);
+    }
+    return all;
+  };
+  const std::size_t step = RATE / 10U;      // 100 ms
+
+  sid::sequencer seq(RATE, tune, 0U);
+  CHECK(near(frequency(next(seq, step + (step / 2U))), 440.0, 0.5));
+  CHECK_EQ(seq.row(), 0U);
+  CHECK_EQ(seq.step(), 1U);
+
+  // a jump to row 1: the next frame is its first step, with its note
+  seq.seek(1U);
+  CHECK_EQ(next(seq, 1U).size(), 1U);
+  CHECK_EQ(seq.row(), 1U);
+  CHECK_EQ(seq.step(), 0U);
+  CHECK(near(frequency(next(seq, step + (step / 2U))), 659.26, 1.0));
+
+  // a jump to the rests: the note that sounded is released, none starts (the patches end at once)
+  seq.seek(2U);
+  const sound rest = next(seq, step);
+  CHECK_EQ(seq.row(), 2U);
+  CHECK_EQ(peak(cut(rest, 10U, 100U)), 0);
+
+  // the row wraps; the song goes on from there to its end and round again
+  seq.seek(4U);
+  CHECK_EQ(next(seq, 1U).size(), 1U);
+  CHECK_EQ(seq.row(), 1U);
+  CHECK_EQ(next(seq, 8U * step).size(), 8U * step);
+  CHECK_EQ(seq.row(), 0U);       // the rest of row 1, row 2, the first frame of row 0
+  CHECK_EQ(seq.step(), 0U);
+  CHECK(!seq.ended());
+
+  // a song that has ended stays ended
+  sid::sequencer once(RATE, tune);
+  (void)all_of(once);
+  CHECK(once.ended());
+  once.seek(0U);
+  CHECK(once.ended());
+  CHECK_EQ(next(once, 100U).size(), 0U);
+}
+
+
 TEST_CASE(sid_sequencer_tracks)
 {
   // two tracks at once, the second transposed; a row without a pattern lets the note go on
