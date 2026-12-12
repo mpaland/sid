@@ -162,14 +162,19 @@ private:
   }
 
   // a number of variable length
+  // Its bytes are appended with one insert: a push_back behind a track that is just full makes GCC 15 (C++20, -O3)
+  // warn of a write beyond the buffer (-Wstringop-overflow), which the reallocation of the vector rules out.
   static void number(bytes_type& to, std::uint32_t value)
   {
+    std::uint8_t data[4];
+    std::size_t  count = 0U;
     for (int shift = 21; shift > 0; shift -= 7) {
       if ((value >> shift) != 0U) {
-        to.push_back(static_cast<std::uint8_t>(0x80U | ((value >> shift) & 0x7FU)));
+        data[count++] = static_cast<std::uint8_t>(0x80U | ((value >> shift) & 0x7FU));
       }
     }
-    to.push_back(static_cast<std::uint8_t>(value & 0x7FU));
+    data[count++] = static_cast<std::uint8_t>(value & 0x7FU);
+    to.insert(to.end(), data, data + count);
   }
 
   static void text(bytes_type& to, const char* id)
