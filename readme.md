@@ -1,5 +1,6 @@
 # Sound Interface Driver library
 
+[![Docs](https://img.shields.io/badge/docs-mpaland.github.io%2Fsid-f5a524)](https://mpaland.github.io/sid/)
 [![Release](https://img.shields.io/github/v/tag/mpaland/sid?label=release&sort=semver)](https://github.com/mpaland/sid/tags)
 [![CI](https://github.com/mpaland/sid/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/mpaland/sid/actions/workflows/ci.yml)
 [![CodeQL](https://github.com/mpaland/sid/actions/workflows/codeql.yml/badge.svg?branch=main)](https://github.com/mpaland/sid/actions/workflows/codeql.yml)
@@ -12,6 +13,8 @@
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
 ### Sound for embedded systems in the style of home computers of the 80s: beeps, melodies, synthesizer and a sequencer - header-only C++11, no float, no heap
+
+**Website and documentation: [mpaland.github.io/sid](https://mpaland.github.io/sid/)** (listen to every example, with its code)
 
 This library is a long standing one. Back in 2010 I was playing around with generic sound generation on embedded boards which should go a little further than putting a square wave on a beeper.
 So the basics of this library where created. I looked at the famous "SID" chip of MOS used in the Commodore 64, which is able to produce rather cool sounds with minimum effort. Ideas of this part went in the `synth.h` module.

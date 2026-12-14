@@ -23,7 +23,7 @@ import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSyn
 import { dirname, join, posix, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import GithubSlugger from 'github-slugger';
-import { base, branch, examples as exampleMap, readme, repoUrl } from './docs-map.mjs';
+import { base, branch, examples as exampleMap, origin, readme, repoUrl } from './docs-map.mjs';
 import { playerHtml } from '../src/lib/player.mjs';
 
 const site = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -329,8 +329,8 @@ const exampleBySrc = new Map(examples.map((e) => [e.src, e]));
       current.lines.push(heading ? line.slice(1) : line);
     } else if (line.startsWith('### ')) {
       preamble.push(`**${line.slice(4).trim()}**`);      // the tagline
-    } else if (!line.startsWith('# ') && !line.startsWith('[![')) {
-      preamble.push(line);                                // the title and the badges are the site's own
+    } else if (!line.startsWith('# ') && !line.startsWith('[![') && !line.includes(`](${origin}${base}/)`)) {
+      preamble.push(line);              // the title, the badges and the link to the site are the site's own
     }
   }
   for (const s of sections) {
