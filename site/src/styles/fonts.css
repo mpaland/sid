@@ -1,0 +1,15 @@
+/*
+ \author (c) Marco Paland (info@paland.design)
+             2026, PALANDesign, LLC
+
+ \license The MIT License (MIT)
+          This file is part of the sid library, see LICENSE.
+*/
+
+/* Michroma, the brand font of the PALANDesign libraries (SIL Open Font License, public/fonts/Michroma-OFL.txt) */
+@font-face {
+  font-family: 'Michroma';
+  src: url('../assets/fonts/Michroma-Regular.ttf') format('truetype');
+  font-weight: 400;
+  font-display: swap;
+}

@@ -1,0 +1,22 @@
+{
+  "name": "sid-site",
+  "type": "module",
+  "version": "0.0.0",
+  "private": true,
+  "scripts": {
+    "sync": "node scripts/sync-assets.mjs",
+    "dev": "node scripts/sync-assets.mjs && astro dev",
+    "start": "node scripts/sync-assets.mjs && astro dev",
+    "build": "node scripts/sync-assets.mjs --fresh && astro build",
+    "preview": "astro preview",
+    "astro": "astro"
+  },
+  "dependencies": {
+    "@astrojs/starlight": "^0.42.11",
+    "astro": "^7.4.11",
+    "sharp": "^0.35.3"
+  },
+  "devDependencies": {
+    "github-slugger": "^2.0.0"
+  }
+}

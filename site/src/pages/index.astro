@@ -1,0 +1,397 @@
+---
+// \author (c) Marco Paland (info@paland.design)
+//             2026, PALANDesign, LLC
+//
+// \license The MIT License (MIT)
+//          This file is part of the sid library, see LICENSE.
+
+// The landing page. Its facts are read from the repository at build time, its code is cut out of the examples and
+// its sound is the WAVs the examples write (src/generated, made by scripts/sync-assets.mjs), so the page follows
+// the code.
+import { readFileSync, readdirSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { Code } from 'astro:components';
+import examples from '../generated/examples.json';
+import { playerHtml } from '../lib/player.mjs';
+import { repoUrl as github, branch } from '../../scripts/docs-map.mjs';
+import '../styles/fonts.css';
+import '../styles/player.css';
+import '../styles/landing.css';
+
+type Example = (typeof examples)[number];
+
+// npm scripts run in site/, the repository is its parent
+const repo = pathToFileURL(resolve(process.cwd(), '..') + '/');
+const text = (path: string) => readFileSync(new URL(path, repo), 'utf8').replace(/\r\n/g, '\n');
+const version: string = JSON.parse(text('.release-please-manifest.json'))['.'];
+const readme = text('readme.md');
+const tagline = /^### (.*)$/m.exec(readme)?.[1] ?? '';
+const voices = Number(/#define SID_VOICES\s+(\d+)/.exec(text('src/synth.h'))?.[1] ?? 4);
+const extensions = readdirSync(new URL('src/ext/', repo)).filter((f) => f.endsWith('.h')).length;
+const testCases = readdirSync(new URL('test/', repo))
+  .filter((f) => f.endsWith('.cpp'))
+  .reduce((n, f) => n + (text(`test/${f}`).match(/^TEST_CASE\(/gm) ?? []).length, 0);
+
+const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
+const docs = (p: string) => `${base}${p}`;
+const byId = (id: string) => {
+  const e = examples.find((x) => x.id === id);
+  if (!e) throw new Error(`no example ${id}`);
+  return e;
+};
+const page = (e: Example) => docs(`${e.slug}/`);
+const title = (e: Example) => e.title.charAt(0).toUpperCase() + e.title.slice(1);
+
+// what each example shows, from the table of the readme (its summary where the table has no row)
+const shows = new Map(
+  [...readme.matchAll(/^\| \[(\d\d_\w+)\]\(examples\/\1\.cpp\)\s*\|\s*(.*?)\s*\|$/gm)].map((m) => [m[1], m[2]]),
+);
+const what = (e: Example) => {
+  const s = shows.get(e.id) ?? e.summary;
+  return s.charAt(0).toUpperCase() + s.slice(1).replace(/`/g, '');
+};
+
+// a piece of an example: from the line that contains 'from' to the first line starting with '}' after the line
+// that contains 'to' (default: the same line) - a function, an array, a struct
+function cut(e: Example, from: string, to = from): string {
+  const lines = e.source.split('\n');
+  const a = lines.findIndex((l) => l.includes(from));
+  const t = lines.findIndex((l, i) => i >= a && l.includes(to));
+  const b = lines.findIndex((l, i) => i > t && /^\}/.test(l));
+  if (a < 0 || t < 0 || b < 0) throw new Error(`${e.id}: no code from '${from}' to '${to}'`);
+  return lines.slice(a, b + 1).join('\n');
+}
+
+// the code of the readme: its first block that contains 'marker'
+function readmeCode(marker: string): string {
+  const block = [...readme.matchAll(/```cpp\n([\s\S]*?)```/g)].map((m) => m[1]).find((b) => b.includes(marker));
+  if (!block) throw new Error(`readme.md: no cpp block with '${marker}'`);
+  return block.replace(/\n$/, '');
+}
+
+const song = byId('12_song');
+const heroPlayer = playerHtml(song, base, { label: 'Bach · Invention 13', compact: true });
+
+const featured = ['12_song', '20_nineties', '21_board', '22_midi_player', '19_jam', '06_filter', '11_sound_effects', '15_rtttl'].map(byId);
+
+const hello = byId('00_hello');
+const beep = byId('01_beep');
+const nineties = byId('20_nineties');
+const mixer = byId('17_mixer');
+const jam = byId('19_jam');
+const codeTabs = [
+  {
+    key: 'hello',
+    label: 'Hello',
+    file: hello.src,
+    text: 'A beep, a melody and a note on the synthesizer: a sawtooth bass through the resonant low pass, which closes while the note sounds.',
+    code: `${cut(hello, 'static sid::patch make_bass()')}\n\n${cut(hello, 'int main()')}`,
+    example: hello,
+  },
+  {
+    key: 'beep',
+    label: 'Beeps',
+    file: beep.src,
+    text: 'The smallest use: open the output, play tones, close it. A tone is a frequency, a duration, a waveform and a level.',
+    code: cut(beep, 'static bool play('),
+    example: beep,
+  },
+  {
+    key: 'song',
+    label: 'Patterns',
+    file: nineties.src,
+    text: 'A song is constant data: patterns of steps { key, patch }, one bar each, and an order that transposes them.',
+    code: cut(nineties, '#define REST', 'static const sid::song song'),
+    example: nineties,
+  },
+  {
+    key: 'fx',
+    label: 'Effects',
+    file: nineties.src,
+    text: 'Effects are sources around a source: sequencer, chorus, delay, reverb. Their RAM is a template parameter.',
+    code: cut(nineties, 'static bool play('),
+    example: nineties,
+  },
+  {
+    key: 'mixer',
+    label: 'Mixer',
+    file: mixer.src,
+    text: 'Music, sound effects and a ring tone at the same time; the music makes room while the tune plays.',
+    code: cut(mixer, 'static bool play('),
+    example: mixer,
+  },
+  {
+    key: 'jam',
+    label: 'Jam',
+    file: jam.src,
+    text: 'A tune made of a number: the same seed is the same tune, note for note. No song is stored.',
+    code: cut(jam, 'static bool play('),
+    example: jam,
+  },
+  {
+    key: 'port',
+    label: 'Port',
+    file: 'readme.md',
+    text: 'The only thing sid needs from a platform: three functions. write() returns when the frames are taken, so the output sets the pace.',
+    code: readmeCode('class my_output'),
+    example: null,
+  },
+];
+
+const highlights = [
+  { icon: 'wave', title: 'Beeps and melodies', text: 'Sine, square and triangle tones in one line, melodies as arrays of notes, recorded clips straight from flash.' },
+  { icon: 'synth', title: 'A synthesizer of the 80s', text: 'Sawtooth, pulse with PWM, triangle, noise and their combinations. Envelopes, LFO, arpeggio, glide, ring modulation, hard sync.' },
+  { icon: 'filter', title: 'Resonant filter', text: 'Low, band, high pass and notch with resonance and a cutoff that moves while the note sounds. Band limited oscillators.' },
+  { icon: 'grid', title: 'A sequencer', text: 'Songs written as patterns, the way the tunes of that time were made: 46 seconds of four voice music in 3.3 KB of flash.' },
+  { icon: 'sample', title: 'The 90s on top', text: 'Recorded samples as a waveform of the synthesizer, and chorus, delay and reverb in RAM you choose: 3.5 KB for all three.' },
+  { icon: 'box', title: 'Players and effects', text: 'MOD and MIDI players with General MIDI patches, RTTTL ring tones, ready sound effects, a mixer and a level meter.' },
+  { icon: 'plug', title: 'Three functions to port', text: 'start, write, stop connect the library to a DAC, a codec, I²S, PDM, a sound card or a file. Ready: WAV file, Windows, PCM pipe.' },
+  { icon: 'chip', title: 'Header only C++11', text: 'No heap, no float, no exceptions, no RTTI: 4.3 KB of code on a Cortex-M4. Integer only, so every compiler writes the same samples.' },
+];
+
+const layers = [
+  { name: 'Your application', sub: 'plays sources on an output', link: 'getting-started/quick-start/' },
+  { name: 'sequencer · jam · players', sub: 'songs as patterns, a tune from a seed, MOD, MIDI, RTTTL', link: 'library/sequencer/' },
+  { name: 'synth', sub: `${voices} voices: oscillators, envelopes, LFO, filter`, link: 'library/synthesizer/' },
+  { name: 'mixer · fx · meter', sub: 'several sources at once, chorus · delay · reverb', link: 'extensions/mixer/' },
+  { name: 'output', sub: 'open · play · pause · close', link: 'library/sources/' },
+  { name: 'device', sub: 'start · write · stop: a DAC, I²S, a file', link: 'reference/porting/' },
+];
+
+const install = {
+  cmake: `include(FetchContent)
+FetchContent_Declare(sid GIT_REPOSITORY ${github}.git GIT_TAG v${version})
+FetchContent_MakeAvailable(sid)
+
+target_link_libraries(app PRIVATE sid::sid)`,
+  copy: `git clone ${github}.git sid     # a folder named sid in your project
+
+# put the folder above it on the include path, then
+#include "sid/src/sid.h"`,
+  listen: `cmake -S . -B build
+cmake --build build --config Release
+ctest --test-dir build -C Release       # runs the tests and every example: build/examples/wav/*.wav
+build\\examples\\Release\\sid_example_12_song.exe --play          # live, Windows
+build/examples/sid_example_12_song --stdout | aplay -f S16_LE -c 2 -r 22050`,
+};
+
+const description = tagline;
+---
+
+<!doctype html>
+<html lang="en" data-theme="dark">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>sid · Sound Interface Driver library</title>
+    <meta name="description" content={description} />
+    <meta property="og:title" content="sid · Sound Interface Driver library" />
+    <meta property="og:description" content={description} />
+    <meta name="theme-color" content="#000000" />
+    <link rel="icon" href={`${base}favicon.svg`} type="image/svg+xml" />
+  </head>
+  <body>
+    <nav class="top">
+      <a class="brand" href={base}>
+        <img src={`${base}favicon.svg`} alt="" width="28" height="28" />
+        <span>sid</span>
+      </a>
+      <div class="links">
+        <a href={docs('getting-started/introduction/')}>Docs</a>
+        <a href="#listen">Listen</a>
+        <a href="#code">Code</a>
+        <a href={docs('examples/')}>Examples</a>
+        <a class="gh" href={github} aria-label="sid on GitHub">
+          <svg viewBox="0 0 16 16" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"></path></svg>
+        </a>
+      </div>
+    </nav>
+
+    <header class="hero" id="hero">
+      <div class="hero-grid">
+        <div class="copy">
+          <a class="pill" href={docs('changelog/')}>
+            <span class="dot"></span> v{version} <span class="sep">·</span> header only C++11
+          </a>
+          <h1>
+            <span class="w" style="--d:0">Sound</span>{' '}
+            <span class="w" style="--d:1">like</span>{' '}
+            <span class="w" style="--d:2">the</span>{' '}
+            <span class="w accent" style="--d:3">80s.</span>
+          </h1>
+          <p class="lead">{tagline}</p>
+          <div class="cta">
+            <a class="btn primary" href={docs('getting-started/introduction/')}>
+              Get started <span aria-hidden="true">→</span>
+            </a>
+            <a class="btn ghost" href={github}>View on GitHub</a>
+          </div>
+          <div class="hero-player">
+            <Fragment set:html={heroPlayer} />
+            <p class="hint">The scene plays the notes of this song. Press play to hear what sid made of them.</p>
+          </div>
+        </div>
+
+        <div class="scene-wrap">
+          <canvas
+            id="scene"
+            role="img"
+            aria-label="An exploded view of how sid makes the sound of a Bach invention: the sequencer with its patterns, the four voices of the synthesizer, the resonant filter and the samples of the output"
+          ></canvas>
+        </div>
+      </div>
+
+      <a class="scroll-cue" href="#highlights" aria-label="Scroll to the highlights"><span></span></a>
+    </header>
+
+    <main>
+      <section class="stats reveal" aria-label="sid in numbers">
+        <div><b data-count={voices}>{voices}</b><span>synthesizer voices</span></div>
+        <div><b data-count={extensions}>{extensions}</b><span>extensions</span></div>
+        <div><b data-count={examples.length}>{examples.length}</b><span>examples to listen to</span></div>
+        <div><b data-count={testCases}>{testCases}</b><span>test cases, sound measured</span></div>
+        <div><b data-count="0">0</b><span>heap allocations, floats</span></div>
+      </section>
+
+      <section class="section" id="highlights">
+        <p class="eyebrow reveal">Highlights</p>
+        <h2 class="reveal">A sound chip in a header.<br /><span class="soft">Small enough for any MCU.</span></h2>
+        <div class="cards">
+          {highlights.map((h, i) => (
+            <article class="card reveal" style={`--i:${i % 4}`}>
+              <div class="icon" aria-hidden="true">
+                {h.icon === 'wave' && <svg viewBox="0 0 24 24"><path d="M2 12c2-6 4-6 5 0s3 6 5 0 3-6 5 0 3 6 5 0" /></svg>}
+                {h.icon === 'synth' && <svg viewBox="0 0 24 24"><path d="M3 17 8 7v10l5-10v10h3V7h5" /></svg>}
+                {h.icon === 'filter' && <svg viewBox="0 0 24 24"><path d="M2 9h9c3 0 3-4 5-4 2.5 0 2.5 14 6 14" /></svg>}
+                {h.icon === 'grid' && <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M7 9h3M12 13h4M6 16h2M15 8h3" /></svg>}
+                {h.icon === 'sample' && <svg viewBox="0 0 24 24"><path d="M3 12h2l1-5 2 10 2-14 2 16 2-12 2 8 1-3h4" /></svg>}
+                {h.icon === 'box' && <svg viewBox="0 0 24 24"><path d="M12 3 3 8l9 5 9-5zM3 8v8l9 5 9-5V8M12 13v8" /></svg>}
+                {h.icon === 'plug' && <svg viewBox="0 0 24 24"><path d="M9 3v5M15 3v5M6 8h12v3a6 6 0 0 1-12 0zM12 17v4" /></svg>}
+                {h.icon === 'chip' && <svg viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="1.5" /><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4" /></svg>}
+              </div>
+              <h3>{h.title}</h3>
+              <p>{h.text}</p>
+            </article>
+          ))}
+        </div>
+      </section>
+
+      <section class="section" id="listen">
+        <p class="eyebrow reveal">Listen</p>
+        <h2 class="reveal">Real output. <span class="soft">Every sample computed by sid.</span></h2>
+        <p class="sub reveal">
+          The WAV files the examples write, exactly as they come out of the library: built with every change of the
+          site, 16 bit at the 22 kHz of a small MCU output. The code of each one is a click away.
+        </p>
+        <div class="tracks">
+          {featured.map((e, i) => (
+            <article class="track reveal" style={`--i:${i % 2}`}>
+              <div class="track-head">
+                <span class="num">{e.id.slice(0, 2)}</span>
+                <h3>{title(e)}</h3>
+                <a class="code-link" href={page(e)}>Code <span aria-hidden="true">→</span></a>
+              </div>
+              <p>{what(e)}</p>
+              <Fragment set:html={playerHtml(e, base)} />
+            </article>
+          ))}
+        </div>
+        <div class="cta center reveal">
+          <a class="btn ghost" href={docs('examples/')}>All {examples.length} examples <span aria-hidden="true">→</span></a>
+        </div>
+      </section>
+
+      <section class="section" id="code">
+        <p class="eyebrow reveal">Code</p>
+        <h2 class="reveal">Read it. <span class="soft">Then hear it.</span></h2>
+        <p class="sub reveal">Cut out of the examples as they are built and run on every commit, each with the sound it makes.</p>
+        <div class="code-tabs reveal" data-tabs>
+          <div class="tab-bar" role="tablist">
+            {codeTabs.map((t, i) => (
+              <button role="tab" aria-selected={String(i === 0)} data-tab={t.key}>{t.label}</button>
+            ))}
+          </div>
+          {codeTabs.map((t, i) => (
+            <div class="code-panel" data-panel={t.key} hidden={i !== 0}>
+              <div class="code-side">
+                <p>{t.text}</p>
+                {t.example && <Fragment set:html={playerHtml(t.example, base, { compact: true })} />}
+                <a class="btn ghost small" href={t.example ? page(t.example) : docs('reference/porting/')}>
+                  {t.example ? 'The whole example' : 'Porting'} <span aria-hidden="true">→</span>
+                </a>
+              </div>
+              <div class="code-card">
+                <div class="code-bar"><i></i><i></i><i></i><a href={`${github}/blob/${branch}/${t.file}`}>{t.file}</a></div>
+                <Code code={t.code} lang="cpp" theme="github-dark-default" />
+              </div>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      <section class="section split rev" id="architecture">
+        <div class="stack reveal" aria-label="How sound flows through sid">
+          {layers.map((l, i) => (
+            <a class="layer-row" href={docs(l.link)} style={`--i:${i}`}>
+              <span class="name">{l.name}</span>
+              <span class="lsub">{l.sub}</span>
+            </a>
+          ))}
+          <div class="packet" aria-hidden="true"></div>
+        </div>
+        <div class="reveal">
+          <p class="eyebrow">Architecture</p>
+          <h2>Everything is <span class="soft">a source.</span></h2>
+          <p class="sub">
+            One function, <code>render(stereo, frames)</code>, fills frames of two 16 bit samples. A tone, a clip, the
+            synthesizer, a song, a mixer and an effect all implement it and are played the same way: put them in each
+            other and give the last one to the output. Your own generators and effects are a class with that one
+            function.
+          </p>
+          <a class="btn ghost small" href={docs('library/sources/')}>Sources and the output <span aria-hidden="true">→</span></a>
+        </div>
+      </section>
+
+      <section class="section" id="start">
+        <p class="eyebrow reveal">Get started</p>
+        <h2 class="reveal">Add it. <span class="soft">Include it. Play.</span></h2>
+        <div class="tabs reveal" data-tabs>
+          <div class="tab-bar" role="tablist">
+            <button role="tab" aria-selected="true" data-tab="cmake">CMake</button>
+            <button role="tab" aria-selected="false" data-tab="copy">Copy the folder</button>
+            <button role="tab" aria-selected="false" data-tab="listen">Build and listen</button>
+          </div>
+          <div class="tab-panel" data-panel="cmake"><Code code={install.cmake} lang="cmake" theme="github-dark-default" /></div>
+          <div class="tab-panel" data-panel="copy" hidden><Code code={install.copy} lang="bash" theme="github-dark-default" /></div>
+          <div class="tab-panel" data-panel="listen" hidden><Code code={install.listen} lang="bash" theme="github-dark-default" /></div>
+        </div>
+        <div class="cta center reveal">
+          <a class="btn primary" href={docs('getting-started/quick-start/')}>Quick start <span aria-hidden="true">→</span></a>
+          <a class="btn ghost" href={docs('library/synthesizer/')}>The synthesizer</a>
+        </div>
+      </section>
+    </main>
+
+    <footer class="foot">
+      <p class="foot-brand">sid</p>
+      <p>Sound Interface Driver library · v{version}</p>
+      <p class="foot-links">
+        <a href={github}>GitHub</a>
+        <a href={docs('getting-started/introduction/')}>Docs</a>
+        <a href={docs('examples/')}>Examples</a>
+        <a href={docs('changelog/')}>Changelog</a>
+        <a href={`${github}/blob/${branch}/LICENSE`}>MIT license</a>
+      </p>
+      <p class="small">
+        © 2010-present PALANDesign, LLC. The song of the examples is J. S. Bach's Invention 13 (public domain).
+        Font Michroma under the <a href={`${base}fonts/Michroma-OFL.txt`}>SIL Open Font License</a>.
+      </p>
+    </footer>
+
+    <script>
+      import { initLanding } from '../scripts/landing';
+      initLanding();
+    </script>
+  </body>
+</html>

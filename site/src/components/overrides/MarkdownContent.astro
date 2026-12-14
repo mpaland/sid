@@ -1,0 +1,18 @@
+---
+// \author (c) Marco Paland (info@paland.design)
+//             2026, PALANDesign, LLC
+//
+// \license The MIT License (MIT)
+//          This file is part of the sid library, see LICENSE.
+
+// The content of a docs page as Starlight renders it, plus the WAV players of the example pages
+// (src/scripts/player.ts).
+import Default from '@astrojs/starlight/components/MarkdownContent.astro';
+---
+
+<Default><slot /></Default>
+
+<script>
+  import { initPlayers } from '../../scripts/player';
+  initPlayers();
+</script>

@@ -1,0 +1,14 @@
+---
+// \author (c) Marco Paland (info@paland.design)
+//             2026, PALANDesign, LLC
+//
+// \license The MIT License (MIT)
+//          This file is part of the sid library, see LICENSE.
+
+// The sid site is black only: always dark, no theme picker.
+---
+
+<script is:inline>
+  document.documentElement.dataset.theme = 'dark';
+  window.StarlightThemeProvider = { updatePickers() {} };
+</script>

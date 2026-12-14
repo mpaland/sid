@@ -1,0 +1,150 @@
+/*
+ \author (c) Marco Paland (info@paland.design)
+             2026, PALANDesign, LLC
+
+ \license The MIT License (MIT)
+          This file is part of the sid library, see LICENSE.
+*/
+
+/* The WAV player (markup: src/lib/player.mjs, behavior: src/scripts/player.ts), on the landing page and the docs */
+.sid-player {
+  --sp-accent: var(--sl-color-accent, var(--accent, #f5a524));
+  --p: 0;
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+  margin: 0;
+  padding: 0.75rem 0.95rem;
+  border: 1px solid #2a2c33;
+  border-radius: 0.8rem;
+  background: #0a0b0d;
+  font-family: ui-monospace, 'Cascadia Code', 'SFMono-Regular', Consolas, monospace;
+  transition: border-color 0.25s;
+}
+.sid-player:hover,
+.sid-player.playing {
+  border-color: #3d4049;
+}
+.sid-player audio {
+  display: none;
+}
+.sp-btn {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  color: #000;
+  background: var(--sp-accent);
+  cursor: pointer;
+  transition: transform 0.15s, box-shadow 0.25s;
+}
+.sp-btn:hover {
+  transform: scale(1.06);
+}
+.sp-btn:focus-visible,
+.sp-wave:focus-visible {
+  outline: 2px solid var(--sp-accent);
+  outline-offset: 3px;
+}
+.playing .sp-btn {
+  box-shadow: 0 0 0 6px color-mix(in srgb, var(--sp-accent) 18%, transparent);
+}
+.sp-btn svg {
+  width: 20px;
+  height: 20px;
+  fill: currentColor;
+}
+.sp-pause,
+.playing .sp-play {
+  display: none;
+}
+.playing .sp-pause {
+  display: block;
+}
+.sp-body {
+  flex: 1;
+  min-width: 0;
+}
+.sp-head {
+  display: flex;
+  align-items: baseline;
+  gap: 0.75rem;
+  font-size: 0.78rem;
+  line-height: 1.3;
+  color: #8b8f99;
+}
+.sp-name {
+  overflow: hidden;
+  color: #eceef2;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.sp-facts {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: #5f646e;
+}
+.sp-time {
+  margin-left: auto;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.sp-wave {
+  position: relative;
+  height: 40px;
+  margin-top: 0.4rem;
+  cursor: pointer;
+  touch-action: none;
+}
+.sp-wave svg {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.sp-base path {
+  fill: #33363e;
+}
+.sp-fill {
+  clip-path: inset(0 calc(100% - var(--p) * 100%) 0 0);
+}
+.sp-fill path {
+  fill: var(--sp-accent);
+}
+.sp-head-line {
+  position: absolute;
+  top: -3px;
+  bottom: -3px;
+  left: calc(var(--p) * 100%);
+  width: 1px;
+  background: #fff;
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+.started .sp-head-line {
+  opacity: 0.85;
+}
+.sid-player.compact {
+  padding: 0.55rem 0.75rem;
+}
+.sid-player.compact .sp-wave {
+  height: 28px;
+}
+.sid-player.compact .sp-btn {
+  width: 36px;
+  height: 36px;
+}
+.sid-player.compact .sp-facts {
+  display: none;
+}
+@media (max-width: 520px) {
+  .sp-facts {
+    display: none;
+  }
+}

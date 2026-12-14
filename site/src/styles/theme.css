@@ -1,0 +1,77 @@
+/*
+ \author (c) Marco Paland (info@paland.design)
+             2026, PALANDesign, LLC
+
+ \license The MIT License (MIT)
+          This file is part of the sid library, see LICENSE.
+*/
+
+/* sid black theme for the Starlight docs (dark only, see components/overrides), one accent: amber */
+:root,
+:root[data-theme='dark'] {
+  --sl-font: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --sl-font-mono: ui-monospace, 'Cascadia Code', 'SFMono-Regular', Consolas, monospace;
+
+  --sl-color-white: #ffffff;
+  --sl-color-gray-1: #eceef2;
+  --sl-color-gray-2: #c2c5cc;
+  --sl-color-gray-3: #8b8f99;
+  --sl-color-gray-4: #545862;
+  --sl-color-gray-5: #2a2c33;
+  --sl-color-gray-6: #141519;
+  --sl-color-black: #000000;
+
+  --sl-color-accent-low: #3a2606;
+  --sl-color-accent: #f5a524;
+  --sl-color-accent-high: #fde3b0;
+
+  --sl-color-bg: #000000;
+  --sl-color-bg-nav: rgba(0, 0, 0, 0.72);
+  --sl-color-bg-sidebar: #000000;
+  --sl-color-bg-inline-code: #17181d;
+  --sl-color-hairline: #1c1d22;
+  --sl-color-hairline-light: #2a2c33;
+  --sl-color-hairline-shade: #000000;
+}
+
+/* the glassy menu bar */
+header.header {
+  backdrop-filter: blur(14px) saturate(140%);
+  -webkit-backdrop-filter: blur(14px) saturate(140%);
+}
+
+.site-title {
+  font-family: 'Michroma', var(--sl-font);
+  font-size: var(--sl-text-base);
+  letter-spacing: 0.08em;
+}
+
+.sl-markdown-content h1,
+.sl-markdown-content h2,
+h1#_top {
+  letter-spacing: -0.02em;
+}
+
+/* the readme has wide tables: they scroll inside the page on small screens */
+.sl-markdown-content table {
+  display: table;
+  width: 100%;
+  font-size: var(--sl-text-sm);
+}
+@media (max-width: 72rem) {
+  .sl-markdown-content table {
+    display: block;
+    overflow-x: auto;
+  }
+}
+.sl-markdown-content th {
+  background: #0b0c0f;
+}
+.sl-markdown-content td code {
+  white-space: nowrap;
+}
+
+/* the WAV player on the example pages, see src/styles/player.css */
+.sl-markdown-content .sid-player {
+  margin: 1.5rem 0;
+}
