@@ -20,7 +20,7 @@ mkdir -p "$OUT" || exit 1
 FLAGS="-std=c++11 -mthumb -Os -ffunction-sections -fdata-sections -fno-exceptions -fno-rtti -Wall -Wextra -Wshadow -Wpedantic -Werror"
 
 echo "code [bytes]             Cortex-M0  Cortex-M4"
-for part in 1 2 3 4 0 5 6 7 8 9 10 11; do
+for part in 1 2 3 4 0 5 6 7 8 9 10 11 12; do
   case $part in
     1) name="tones and melodies    " ;;
     2) name="WAV clips             " ;;
@@ -34,6 +34,7 @@ for part in 1 2 3 4 0 5 6 7 8 9 10 11; do
     9) name="ext: level meter      " ;;
    10) name="ext: effects (3)      " ;;
    11) name="ext: MIDI player      " ;;
+   12) name="ext: spectrum, 256    " ;;
   esac
   line="$name"
   for cpu in cortex-m0 cortex-m4; do
@@ -50,5 +51,5 @@ echo "RAM of the objects [bytes] (Cortex-M4)"
 obj="$OUT/embedded-sizes.o"
 "${PREFIX}g++" $FLAGS -mcpu=cortex-m4 -DSID_EMBEDDED_SIZES -c test/embedded.cpp -o "$obj" || exit 1
 "${PREFIX}nm" -S "$obj" | grep size_of_ | sort -k 4 | while read -r address size type name; do
-  printf '  %-13s %5d\n' "${name#size_of_}" "0x$size"
+  printf '  %-16s %5d\n' "${name#size_of_}" "0x$size"
 done

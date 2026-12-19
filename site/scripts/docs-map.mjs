@@ -34,9 +34,10 @@ export const readme = {
     { heading: 'MIDI player (extension)', slug: 'extensions/midi', title: 'MIDI player', order: 2 },
     { heading: 'Mixer (extension)', slug: 'extensions/mixer', title: 'Mixer', order: 3 },
     { heading: 'Level meter (extension)', slug: 'extensions/meter', title: 'Level meter', order: 4 },
-    { heading: 'Effects (extension)', slug: 'extensions/fx', title: 'Effects', order: 5 },
-    { heading: 'Ring tones: RTTTL (extension)', slug: 'extensions/rtttl', title: 'Ring tones: RTTTL', order: 6 },
-    { heading: 'Sound effects (extension)', slug: 'extensions/sfx', title: 'Sound effects', order: 7 },
+    { heading: 'Spectrum (extension)', slug: 'extensions/spectrum', title: 'Spectrum', order: 5 },
+    { heading: 'Effects (extension)', slug: 'extensions/fx', title: 'Effects', order: 6 },
+    { heading: 'Ring tones: RTTTL (extension)', slug: 'extensions/rtttl', title: 'Ring tones: RTTTL', order: 7 },
+    { heading: 'Sound effects (extension)', slug: 'extensions/sfx', title: 'Sound effects', order: 8 },
 
     { heading: 'Porting: the device', slug: 'reference/porting', title: 'Porting', order: 1 },
     { heading: 'Options', slug: 'reference/options', order: 2 },

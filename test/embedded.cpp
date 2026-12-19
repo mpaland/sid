@@ -35,8 +35,9 @@
 //        sequencer, 0 = all of it. The extensions are not in 'all of it': 5 = the MOD player (ext/mod.h),
 //        6 = the mixer with two tones (ext/mixer.h), 7 = the RTTTL player (ext/rtttl.h), 8 = two sound effects
 //        (ext/sfx.h), 9 = the level meter around a tone (ext/meter.h), 10 = chorus, delay and reverb around a tone
-//        (ext/fx.h), 11 = the MIDI player with its sounds (ext/midi.h). With -DSID_EMBEDDED_SIZES the sizes of the
-//        objects (RAM) are in the symbols size_of_...
+//        (ext/fx.h), 11 = the MIDI player with its sounds (ext/midi.h), 12 = the spectrum of 256 samples around a
+//        tone (ext/spectrum.h). With -DSID_EMBEDDED_SIZES the sizes of the objects (RAM) are in the symbols
+//        size_of_...
 //        (tools/embedded_size.sh prints all of it as a table).
 //
 ///////////////////////////////////////////////////////////////////////////////
@@ -49,6 +50,7 @@
 #include "../src/ext/mixer.h"
 #include "../src/ext/rtttl.h"
 #include "../src/ext/sfx.h"
+#include "../src/ext/spectrum.h"
 
 #ifndef SID_EMBEDDED_PART
 #define SID_EMBEDDED_PART   0
@@ -74,6 +76,9 @@ extern const char size_of_chorus[sizeof(sid::chorus<>)];
 extern const char size_of_delay[sizeof(sid::delay<>)];
 extern const char size_of_reverb[sizeof(sid::reverb<>)];
 extern const char size_of_midi_player[sizeof(sid::midi::player)];
+extern const char size_of_spectrum[sizeof(sid::spectrum<>)];
+extern const char size_of_spectrum_meter[sizeof(sid::spectrum_meter<>)];
+extern const char size_of_spectrum_meter_8[sizeof(sid::spectrum_meter<8>)];
 const char size_of_output[sizeof(sid::output)]       = { 0 };
 const char size_of_tone[sizeof(sid::tone)]           = { 0 };
 const char size_of_melody[sizeof(sid::melody)]       = { 0 };
@@ -92,6 +97,9 @@ const char size_of_chorus[sizeof(sid::chorus<>)]       = { 0 };
 const char size_of_delay[sizeof(sid::delay<>)]         = { 0 };
 const char size_of_reverb[sizeof(sid::reverb<>)]       = { 0 };
 const char size_of_midi_player[sizeof(sid::midi::player)] = { 0 };
+const char size_of_spectrum[sizeof(sid::spectrum<>)]       = { 0 };
+const char size_of_spectrum_meter[sizeof(sid::spectrum_meter<>)]     = { 0 };
+const char size_of_spectrum_meter_8[sizeof(sid::spectrum_meter<8>)]   = { 0 };
 #endif
 
 // what an application has: a device, a clip, patches and a song
@@ -154,6 +162,8 @@ bool sid_embedded(sid::device& dev)
   embedded_level = vu.left() + vu.right();      // in decibels
   vu.set_scale(sid::meter_linear);
   embedded_level += vu.level();                 // as the amplitude
+  embedded_level += vu.level(sid::meter_rms) + vu.level(sid::meter_held) + (vu.clipped() ? 1U : 0U);
+  embedded_level += static_cast<std::uint32_t>(-vu.level_db10(sid::meter_rms));      // in tenths of dBFS
 #endif
 #if (SID_EMBEDDED_PART == 10)
   sid::tone note(out.rate());
@@ -165,6 +175,16 @@ bool sid_embedded(sid::device& dev)
 #endif
 #if (SID_EMBEDDED_PART == 11)
   ok = ok && sid::play_midi(out, embedded_midi, embedded_midi_size);
+#endif
+#if (SID_EMBEDDED_PART == 12)
+  sid::tone note(out.rate());
+  note.set(440U, 500U);
+  sid::spectrum_meter<8> bars(out.rate(), note);      // 2.6 KB
+  ok = ok && out.play(bars, 100U);
+  bars.update();
+  for (std::size_t i = 0U; i < 8U; ++i) {
+    embedded_level += bars.band(i, 8U);         // 8 bars
+  }
 #endif
   out.close();
   return ok;

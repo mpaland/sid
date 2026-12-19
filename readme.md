@@ -43,7 +43,7 @@ And here we are:
 - **The 90s on top**: short recorded samples (drums, a voice, an instrument) as a waveform of the synthesizer, pitched by the key, through envelope and filter - and the effect units of that time: **chorus**, **delay** and **reverb**, with RAM you choose (3.5 KB for all three by default, half with 8 bit delay lines)
 - **A sequencer** that plays songs written as patterns, the way the tunes of that time were made. A song is constant data: 46 seconds of four voice music take 3.3 KB of flash
 - **Everything is a source**: tones, clips, the synthesizer and your own generators and effects all implement one function and are played the same way
-- **Extensions**, each one header to include when it is needed: a mixer that plays several sources at once (music with sound effects), a level meter for a VU display or a bar of LEDs, effects (chorus, delay, reverb), ring tones as text (**RTTTL**), ready sound effects for games and devices, **a player for MOD files** and **a player for MIDI files** with the instruments of General MIDI as patches of the synthesizer
+- **Extensions**, each one header to include when it is needed: a mixer that plays several sources at once (music with sound effects), a level meter for a VU display or a bar of LEDs, a spectrum for a display of bars, both also for sound that comes from a decoder or a microphone, effects (chorus, delay, reverb), ring tones as text (**RTTTL**), ready sound effects for games and devices, **a player for MOD files** and **a player for MIDI files** with the instruments of General MIDI as patches of the synthesizer
 - **One small interface to port**: three functions (`start`, `write`, `stop`) connect the library to a DAC, a codec, an I2S or PDM output, a sound card or a file. Ready devices: WAV file, Windows sound output, raw PCM for a pipe
 - **HEADER ONLY**, no module compilation; platform and CPU independent, NO dependencies, NO heap, NO `float`, no exceptions, no run time type information - clean C++11
 - Small: the whole library is 4.3 KB of code on a Cortex-M4, the synthesizer needs 472 bytes of RAM ([footprint](#footprint))
@@ -174,7 +174,8 @@ the include path. Nothing to compile.
 | [`src/sequencer.h`](src/sequencer.h) | `sid::sequencer`, `sid::song`, `sid::step`, `sid::slot`, `sid::play(out, song)`                                               |
 | [`src/port/`](src/port)              | ready devices: `wav_file.h`, `win32.h`, `pcm_stream.h`, `turnkeyboard.h`                                                        |
 | [`src/ext/mixer.h`](src/ext/mixer.h) | extension, not in `sid.h`: `sid::mixer<N>`, several sources at the same time                                                        |
-| [`src/ext/meter.h`](src/ext/meter.h) | extension, not in `sid.h`: `sid::meter`, the level of a source for a VU meter or a bar of LEDs, logarithmic or linear               |
+| [`src/ext/meter.h`](src/ext/meter.h) | extension, not in `sid.h`: `sid::meter`, the level of a source or of given frames for a VU meter or a bar of LEDs: peak, held peak, RMS |
+| [`src/ext/spectrum.h`](src/ext/spectrum.h) | extension, not in `sid.h`: `sid::spectrum_meter<>`, the spectrum of a source or of given frames in bands; `sid::spectrum<>`, the transform alone |
 | [`src/ext/fx.h`](src/ext/fx.h)       | extension, not in `sid.h`: `sid::chorus<>`, `sid::delay<>`, `sid::reverb<>`, effects around a source                                |
 | [`src/ext/rtttl.h`](src/ext/rtttl.h) | extension, not in `sid.h`: `sid::rtttl::player`, ring tones as text (RTTTL), `sid::play_rtttl()`                                  |
 | [`src/ext/sfx.h`](src/ext/sfx.h)     | extension, not in `sid.h`: `sid::sfx::player` and 13 ready sound effects, `sid::play_sfx()`                                       |
@@ -389,7 +390,7 @@ for (;;) {
 
 ## Level meter (extension)
 
-One sample says nothing about how loud the sound is: it swings around zero. [`src/ext/meter.h`](src/ext/meter.h) is a source around another source, which passes the sound on as it is and keeps its level: the peak of each channel, which rises at once and falls slowly - what a VU meter or a bar of LEDs shows.
+One sample says nothing about how loud the sound is: it swings around zero. [`src/ext/meter.h`](src/ext/meter.h) keeps the level of each channel: the peak, which rises at once and falls slowly - what a VU meter or a bar of LEDs shows -, the highest peak, which stays for a while, and the RMS level. As a source around another source it is played in place of that source and passes the sound on as it is:
 
 ```cpp
 #include "sid/src/ext/meter.h"
@@ -403,14 +404,33 @@ for (;;) {
 }
 ```
 
-| `sid::meter`                       |                                                                                      |
-| ------------------------------------ | ------------------------------------------------------------------------------------ |
-| `meter(rate, source, scale)`       | a meter around the source; the scale is `sid::meter_log` if none is given          |
-| `left()`, `right()`, `level()` | the level of a channel, or the higher one of both: 0 .. 255 (full scale)             |
-| `set_scale(scale)`, `scale()`    | the switch between `sid::meter_log` and `sid::meter_linear`, also while it plays |
-| `set_range(dB)`                    | what the logarithmic scale shows: 48 dB by default, 1 .. 96                          |
-| `set_fall(ms)`                     | the time in which the level falls by 20 dB: 300 ms by default, 0 = no fall           |
-| `reset()`                          | the level is 0                                                                       |
+Sound that no source plays - the blocks of an MP3 decoder, the frames of a microphone - is given to a meter without a source:
+
+```cpp
+sid::meter vu(44100U);                          // no source
+for (;;) {
+  const std::size_t frames = decoder.next(block);     // stereo frames from anywhere
+  vu.add(block, frames);                        // measured; the time of the meter goes on by them
+  dac.write(block, frames);
+  show_db(vu.level_db10(sid::meter_rms));       // tenths of dBFS: -960 .. 0
+}
+```
+
+| `sid::meter`                                       |                                                                                                        |
+| -------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| `meter(rate, source, scale)`                       | a meter around the source; the scale is `sid::meter_log` if none is given                              |
+| `meter(rate, scale)`                               | a meter without a source                                                                               |
+| `add(stereo, frames)`                              | measure frames: the way of the sound into a meter without a source                                     |
+| `left()`, `right()`, `level()`                     | the level of a channel, or the higher one of both: 0 .. 255 (full scale)                               |
+| `left_db10()`, `right_db10()`, `level_db10()`      | the same in tenths of dBFS, whatever the scale is: `sid::meter_floor` (-960) .. 0 (full scale)         |
+| `left(what)` and the other five                    | what is read: `sid::meter_peak` (if nothing is given), `sid::meter_rms` or `sid::meter_held`           |
+| `clipped()`, `left_clipped()`, `right_clipped()`   | a sample was at full scale: true as long as the held peak stays                                        |
+| `set_scale(scale)`, `scale()`                      | the switch between `sid::meter_log` and `sid::meter_linear`, also while it plays                       |
+| `set_range(dB)`                                    | what the logarithmic scale shows: 48 dB by default, 1 .. 96                                            |
+| `set_fall(ms)`                                     | the time in which the level falls by 20 dB: 300 ms by default, 0 = no fall                             |
+| `set_hold(ms)`                                     | the time the held peak stays before it falls: 1500 ms by default, 0 = it is the level                  |
+| `set_average(ms)`                                  | the time the RMS level is the mean of: 50 ms by default, 0 = the last frames                           |
+| `reset()`                                          | all levels are 0                                                                                       |
 
 - **Logarithmic** (`sid::meter_log`): the level is in decibels, as the ear hears. 255 is full scale and 0 is the range below it, so every step is the same number of decibels: with 48 dB and 8 LEDs, 6 dB per LED. Quiet sound and the tail of a note are seen as long as they are heard.
 - **Linear** (`sid::meter_linear`): the level is the amplitude, half of it reads 128. Only loud sound moves the bar - right for a light that pulses with the beat.
@@ -421,12 +441,64 @@ for (;;) {
   | 1/4        | -12 dB | 64     | 191                |
   | 1/16       | -24 dB | 16     | 127                |
   | 1/256      | -48 dB | 1      | 0                  |
+- **Peak, held peak and RMS** are measured all the time, the reading picks one. The peak is what a bar shows. The held peak is the mark above the bar: the highest peak stays for the time of `set_hold()`, then it falls as fast as the level does; `clipped()` is true as long as a sample at full scale is held. The RMS level is the mean power of the last milliseconds, the loudness: for a sine it is 3 dB below the peak.
+- **Decibels**: the functions with `_db10` read tenths of dBFS, -60 for half the amplitude, for a display with figures or a scale of its own. They do not depend on the scale and the range of the meter.
 - **The switch**: both scales read 0 .. 255 from the same measurement. `set_scale()` changes how the level is read, at once and without a new frame, so what shows the level stays the same.
 - **Reading**: `left()`, `right()` and `level()` do not change the level, so it is read at the pace of the display, and no peak between two readings is lost. When the source has ended, the level is 0.
 - **Timing**: the meter sees the frames when they are written, so the level is ahead of the sound by what the device buffers - a few milliseconds on a DAC, more on a PC.
-- It is the level of the source: the volume of the device (`set_volume`) comes after it. The meter does not own its source, which must stay valid while the meter plays. No heap: a meter is 32 bytes.
+- **Without a source** time passes for the meter with the frames it is given: when no frames come, the level stays; `reset()` sets it to 0.
+- It is the level of the source: the volume of the device (`set_volume`) comes after it. The meter does not own its source, which must stay valid while the meter plays. No heap: a meter is 72 bytes.
 
 [18_meter.cpp](examples/18_meter.cpp) plays sound effects through a meter and prints the level as a bar in both scales.
+
+## Spectrum (extension)
+
+The level meter says how loud the sound is, [`src/ext/spectrum.h`](src/ext/spectrum.h) says where it is: how much of it there is at each frequency - the bars that dance on a hi-fi, or a waterfall. The last samples get a Hann window and are transformed (FFT) in integers. `sid::spectrum_meter<>` gets the sound the way the level meter does: as a source around another source, or without a source by `add()`.
+
+```cpp
+#include "sid/src/ext/spectrum.h"
+
+sid::sequencer        music(out.rate(), song, 0U);
+sid::spectrum_meter<> bars(out.rate(), music);  // plays the song and keeps its last 1024 samples
+for (;;) {
+  out.play(bars, 40U);                          // the meter is played, not the song
+  bars.update();                                // the transform, done when the picture is shown
+  for (std::size_t i = 0U; i < 16U; ++i) {
+    show_bar(i, (bars.band(i, 16U) * 8U) / 255U);     // 16 bars of 8 LEDs between 60 Hz and 12 kHz
+  }
+}
+```
+
+| `sid::spectrum_meter<Stages>`             |                                                                                                  |
+| ----------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| `spectrum_meter(rate, source)`            | a meter around the source                                                                        |
+| `spectrum_meter(rate)`                    | a meter without a source                                                                         |
+| `add(stereo, frames)`                     | take frames: the way of the sound into a meter without a source                                  |
+| `update()`                                | transform the last samples: the levels are those of the sound up to now                          |
+| `band(index, count)`                      | the level of band `index` when `count` bands share the span: 0 .. 255 (full scale)               |
+| `band_db10(index, count)`                 | the same in tenths of dBFS: `sid::meter_floor` (-960) .. 0 (full scale)                          |
+| `set_span(low, high)`                     | the frequencies the bands share [Hz]: 60 .. 12000 by default                                     |
+| `set_range(dB)`                           | what 0 .. 255 shows: 48 dB by default, 1 .. 96                                                   |
+| `analysis()`                              | the `sid::spectrum<Stages>` in it, for the single lines                                          |
+| `reset()`                                 | the sound is forgotten, all levels are the lowest                                                |
+
+- **Bands** share the span evenly by octaves, as the ear hears: every band is the same step in pitch. A band reads its strongest line. A line is as wide as the sample rate divided by the size of the block (21.5 Hz at 22050 Hz and 1024 samples), so the lowest bands of a fine picture share their lines.
+- **Levels**: a sine of full scale reads 0 dBFS and 255, as with the level meter; between two lines it reads up to 1.5 dB less. The left and the right channel are mixed.
+- **A new picture with every `update()`**: the levels do not fall by themselves. Bars that fall slowly and peaks that stay are a matter of what shows them.
+- **The size of the block** is the template parameter, as a power of 2: `sid::spectrum_meter<>` takes 1024 samples (10 KB of RAM), `sid::spectrum_meter<8>` 256 samples (2.6 KB) with lines four times as wide - enough for a few bars. 16 .. 4096 samples are possible.
+- **The work** is in `update()`, not in what plays the sound: call it when the picture is drawn. It is called from the task that plays or gives the frames; with two tasks the application keeps `update()` and `add()` apart by its lock.
+
+`sid::spectrum<Stages>` is the transform alone, for an application that holds the samples itself (8 KB of RAM at 1024 samples, 8 bytes per sample):
+
+| `sid::spectrum<Stages>`                               |                                                                                      |
+| ----------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| `run(samples)`, `run(ring, first)`                    | transform `size` samples of one channel; `first` is the oldest sample of a ring      |
+| `line(index)`, `line_db10(index)`                     | the level of a line, 1 .. `lines` - 1                                                |
+| `band(low, high, rate)`, `band_db10(low, high, rate)` | the level of a range of frequencies [Hz] at a sample rate                            |
+| `edge(index, count, low, high)`                       | the frequency where band `index` of `count` begins: the bands share `low` .. `high`  |
+| `set_range(dB)`, `reset()`                            | as above                                                                             |
+
+[23_spectrum.cpp](examples/23_spectrum.cpp) plays a bass that walks up three octaves through a level meter and a spectrum, and prints the bands as a waterfall of text.
 
 ## Effects (extension)
 
@@ -613,7 +685,7 @@ A Cortex-M0 has no divider and no 64 bit multiplication; the routines of the com
 
 RAM, all of it in the objects you create (no heap, no static data): `sid::output` 8 bytes, `sid::tone` 36, `sid::melody` 60, `sid::pcm` 16, `sid::synth` 472, `sid::sequencer` 508 (it contains its synth); a patch is 40 bytes of constant data, a `sid::recording` 24 (plus its samples). `output::play()` needs 256 bytes of stack.
 
-The extensions (mixer, level meter, effects, RTTTL player, sound effects, MOD player, MIDI player) are not in "all of it": `tools/embedded_size.sh` (and CI) prints the code size of each as its own line, and the RAM of their objects.
+The extensions (mixer, level meter, spectrum, effects, RTTTL player, sound effects, MOD player, MIDI player) are not in "all of it": `tools/embedded_size.sh` (and CI) prints the code size of each as its own line, and the RAM of their objects.
 
 The CPU load on a microcontroller has not been measured yet. The work per frame is small - per voice a phase accumulator, a waveform and one multiplication, plus the filter - and the output of the examples is at 22050 Hz.
 
@@ -645,6 +717,7 @@ Each example is one small program in [`examples/`](examples). It writes `<name>.
 | [20_nineties](examples/20_nineties.cpp)                     | the 90s: sampled drums and a single cycle organ, then the song through chorus, delay and reverb (stereo) |
 | [21_board](examples/21_board.cpp)                           | trance pop of the late 90s as firmware: FM piano, FM bass, supersaw and drums as samples, 8 voices       |
 | [22_midi_player](examples/22_midi_player.cpp)               | a MIDI file from the command line, or a tune made in memory, on 16 voices with the sounds of General MIDI |
+| [23_spectrum](examples/23_spectrum.cpp)                     | the spectrum: a bass that walks up through 24 bands, printed as a waterfall of text, with a level meter  |
 
 ## Tests
 
