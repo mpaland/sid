@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.4.0](https://github.com/mpaland/sid/compare/v1.3.0...v1.4.0) (2026-12-20)
+
+
+### Features
+
+* **ext:** Added a spectrum extension - a FFT analysis with a selectable block size, RMS, held peak, clip flag and dB readings in the level meter ([44596d3](https://github.com/mpaland/sid/commit/44596d3de1fd0c9170ae7ec042411b5c303af377))
+
 ## [1.3.0](https://github.com/mpaland/sid/compare/v1.2.0...v1.3.0) (2026-12-12)
 
 
