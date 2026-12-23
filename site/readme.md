@@ -25,6 +25,7 @@ Node.js 22 or newer is needed, and CMake with a C++ compiler: the examples write
 | `examples/NN_*.cpp` and their WAVs | `src/generated/examples.json`: title and description (the `\brief` of the file), code, length and waveform |
 | `examples/data/invention13.h` | `src/generated/song.json`: the notes of example 12 for the hero scene |
 | `readme.md` | `src/content/docs/**`: one page per `##` section, after the allow-list `scripts/docs-map.mjs` |
+| `site/chapters/*.md` | `src/content/docs/**`: one page per chapter, after the list `chapters` of `scripts/docs-map.mjs` |
 | the examples | `src/content/docs/examples/`: one page each with the player, how to run it and the code |
 | `CHANGELOG.md` | `src/content/docs/changelog.md` |
 
@@ -32,11 +33,14 @@ Node.js 22 or newer is needed, and CMake with a C++ compiler: the examples write
   case. `SID_WAV_DIR=<folder>` takes them from a folder instead, e.g. the artifact `sid-examples-wav` of a CI run.
 - A new `##` section of the readme must be added to `scripts/docs-map.mjs` (or to its drop list): the sync stops
   with a message while one is missing. A new example gets its page without a change here.
-- Links of the readme are rewritten: to the page of the site where the target has one (a section, an example, the
-  changelog), otherwise to the file on GitHub.
+- A chapter is a text that is too long for the readme, which only points to it: a markdown file in `chapters/` with
+  an entry in `scripts/docs-map.mjs`. A line `<!-- player: NN_name -->` in it becomes the player of that example.
+- Links of the readme and of the chapters are rewritten: to the page of the site where the target has one (a
+  section, an example, a chapter, the changelog), otherwise to the file on GitHub.
 - Only files tracked by git are published.
 
-To change the text of a docs page, edit the readme or the comment at the top of the example it comes from.
+To change the text of a docs page, edit the readme, the chapter or the comment at the top of the example it comes
+from.
 
 ## The landing page
 

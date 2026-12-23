@@ -32,12 +32,14 @@ export const readme = {
 
     { heading: 'MOD player (extension)', slug: 'extensions/mod', title: 'MOD player', order: 1 },
     { heading: 'MIDI player (extension)', slug: 'extensions/midi', title: 'MIDI player', order: 2 },
-    { heading: 'Mixer (extension)', slug: 'extensions/mixer', title: 'Mixer', order: 3 },
-    { heading: 'Level meter (extension)', slug: 'extensions/meter', title: 'Level meter', order: 4 },
-    { heading: 'Spectrum (extension)', slug: 'extensions/spectrum', title: 'Spectrum', order: 5 },
-    { heading: 'Effects (extension)', slug: 'extensions/fx', title: 'Effects', order: 6 },
-    { heading: 'Ring tones: RTTTL (extension)', slug: 'extensions/rtttl', title: 'Ring tones: RTTTL', order: 7 },
-    { heading: 'Sound effects (extension)', slug: 'extensions/sfx', title: 'Sound effects', order: 8 },
+    { heading: 'MP3 decoder (extension)', slug: 'extensions/mp3', title: 'MP3 decoder', order: 3 },
+    // order 4: the chapter 'Inside the MP3 decoder', see 'chapters'
+    { heading: 'Mixer (extension)', slug: 'extensions/mixer', title: 'Mixer', order: 5 },
+    { heading: 'Level meter (extension)', slug: 'extensions/meter', title: 'Level meter', order: 6 },
+    { heading: 'Spectrum (extension)', slug: 'extensions/spectrum', title: 'Spectrum', order: 7 },
+    { heading: 'Effects (extension)', slug: 'extensions/fx', title: 'Effects', order: 8 },
+    { heading: 'Ring tones: RTTTL (extension)', slug: 'extensions/rtttl', title: 'Ring tones: RTTTL', order: 9 },
+    { heading: 'Sound effects (extension)', slug: 'extensions/sfx', title: 'Sound effects', order: 10 },
 
     { heading: 'Porting: the device', slug: 'reference/porting', title: 'Porting', order: 1 },
     { heading: 'Options', slug: 'reference/options', order: 2 },
@@ -53,6 +55,14 @@ export const readme = {
   // sections that make no sense on the site (the footer replaces them)
   drop: ['License'],
 };
+
+// The chapters: pages with a text of their own, for what is too long for the readme, which only points to them.
+// A chapter is a markdown file of the repository: its first line ('# title') is left out, the title of the page is
+// the one given here. Its links are relative to the file and are rewritten as those of the readme. A line
+// '<!-- player: NN_name -->' becomes the player of that example.
+export const chapters = [
+  { src: 'site/chapters/mp3-inside.md', slug: 'extensions/mp3-inside', title: 'Inside the MP3 decoder', order: 4 },
+];
 
 // The examples: one page each, made of examples/NN_name.cpp and the WAV it writes.
 export const examples = {
