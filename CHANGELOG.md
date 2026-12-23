@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.5.0](https://github.com/mpaland/sid/compare/v1.4.0...v1.5.0) (2026-12-23)
+
+
+### Features
+
+* **ext:** Added an eight band equalizer extension - from 63 Hz to 8 kHz with profiles, chained like the effects, with tests, an example and a site chapter on chains of modules ([271792e](https://github.com/mpaland/sid/commit/271792e2ba686b3ed39c81542c712fb3f51ab594))
+* **ext:** Added the mp3mote extension - an extreme small integer MP3 decoder for streams and files in memory (layer III of MPEG-1, 2 and 2.5), with its tests, tools, an example and docs ([90a815e](https://github.com/mpaland/sid/commit/90a815edb8fb4e6d43cc4d78a9fd7f8feac59efd))
+
 ## [1.4.0](https://github.com/mpaland/sid/compare/v1.3.0...v1.4.0) (2026-12-20)
 
 
