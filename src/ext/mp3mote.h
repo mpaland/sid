@@ -1001,8 +1001,8 @@ inline std::uint32_t power43(std::uint32_t x, std::int32_t& up)
   }
   const std::uint32_t round = (2U * x) & 64U;
   const std::uint32_t index = (x + round) >> 6U;                    // 16 .. 128
-  const std::int32_t  rest  = static_cast<std::int32_t>(x & 63U) - static_cast<std::int32_t>(round);       // -32 .. 31
-  const std::int32_t  f     = (rest * 16777216) / static_cast<std::int32_t>(index);      // rest / (64 index), Q30
+  const std::int32_t  away  = static_cast<std::int32_t>(x & 63U) - static_cast<std::int32_t>(round);       // -32 .. 31
+  const std::int32_t  f     = (away * 16777216) / static_cast<std::int32_t>(index);      // away / (64 index), Q30
   const q26 series = mul(static_cast<q26>(f), static_cast<std::int32_t>(number::four_thirds + static_cast<std::int32_t>(mul(static_cast<q26>(f), number::two_ninths))));
   const std::uint32_t entry = table_power()[index];
   return entry + mul(entry, static_cast<std::int32_t>(series));
@@ -1570,7 +1570,7 @@ inline void window(const q26* ring, std::uint32_t newest, std::int16_t* to)
   const std::int32_t* w    = table_window();
   const std::uint32_t odd  = newest & 1U;
   const std::uint32_t same = newest >> 1U;                // tap of place j of the same kind: (same - j) & 7
-  const std::uint32_t rest = (same + odd + 7U) & 7U;      // and of the other kind: (rest - j) & 7
+  const std::uint32_t side = (same + odd + 7U) & 7U;      // and of the other kind: (side - j) & 7
 
 // the upper half of a product
 #define SID_MP3_HIGH(v, c)    static_cast<q26>((static_cast<std::int64_t>(static_cast<std::int32_t>(v)) * (c)) >> 32U)
@@ -1586,7 +1586,7 @@ inline void window(const q26* ring, std::uint32_t newest, std::int16_t* to)
   const q26*          e  = &ring[(256U + odd) * 2U];        // transform 16 + m, the slots of the same kind
   const q26*          o  = &ring[(257U - odd) * 2U];        // transform 16 - m, the slots of the other kind
   const std::int32_t* ce = &w[same + 8U];                   // their taps
-  const std::int32_t* co = &w[rest + 24U];
+  const std::int32_t* co = &w[side + 24U];
   to[0] = sample(SID_MP3_TAPS(e, ce, -1) - SID_MP3_TAPS(o, co, -1));
   // samples m and 32 - m: the pairs of taps of the same kind fall, those of the other kind rise and are the other
   // way round
@@ -1594,13 +1594,13 @@ inline void window(const q26* ring, std::uint32_t newest, std::int16_t* to)
     e  += 32;
     o  -= 32;
     ce  = &w[(32U * m) + 16U + (2U * same)];
-    co  = &w[(32U * m) + 14U - (2U * rest)];
+    co  = &w[(32U * m) + 14U - (2U * side)];
     to[2U * m]         = sample(SID_MP3_TAPS(e, ce, -2) - SID_MP3_TAPS(o, (co + 1), 2));
     to[2U * (32U - m)] = sample(SID_MP3_TAPS(e, (ce + 1), -2) + SID_MP3_TAPS(o, co, 2));
   }
   // sample 16 has the slots of the other kind only, of transform 0
   o  = &ring[(1U - odd) * 2U];
-  co = &w[rest + 520U];
+  co = &w[side + 520U];
   to[32] = sample(0U - SID_MP3_TAPS(o, co, -1));
 #undef SID_MP3_TAPS
 #undef SID_MP3_HIGH
@@ -1623,7 +1623,7 @@ inline void window_both(const q26* ring, std::uint32_t newest, std::int16_t* to)
   const std::int32_t* w    = table_window();
   const std::uint32_t odd  = newest & 1U;
   const std::uint32_t same = newest >> 1U;
-  const std::uint32_t rest = (same + odd + 7U) & 7U;
+  const std::uint32_t side = (same + odd + 7U) & 7U;
 
 // the upper half of a product
 #define SID_MP3_HIGH(v, c)    static_cast<std::int32_t>((static_cast<std::int64_t>(static_cast<std::int32_t>(v)) * (c)) >> 32U)
@@ -1657,7 +1657,7 @@ inline void window_both(const q26* ring, std::uint32_t newest, std::int16_t* to)
     e += 32;
     o -= 32;
     const std::int32_t* ce = &w[(32U * m) + 16U + (2U * same)];
-    const std::int32_t* co = &w[(32U * m) + 14U - (2U * rest)];
+    const std::int32_t* co = &w[(32U * m) + 14U - (2U * side)];
     std::int32_t l0 = 0;
     std::int32_t r0 = 0;
     std::int32_t l1 = 0;
@@ -1681,7 +1681,7 @@ inline void window_both(const q26* ring, std::uint32_t newest, std::int16_t* to)
   std::int32_t same_r = 0;
   for (std::uint32_t part = 0U; part < 3U; ++part) {
     const q26*          v = &ring[((part == 0U) ? (256U + odd) : (((part == 1U) ? 257U : 1U) - odd)) * 2U];
-    const std::int32_t* c = &w[(part == 0U) ? (same + 8U) : (rest + ((part == 1U) ? 24U : 520U))];
+    const std::int32_t* c = &w[(part == 0U) ? (same + 8U) : (side + ((part == 1U) ? 24U : 520U))];
     std::int32_t l0 = 0;
     std::int32_t r0 = 0;
     SID_MP3_ONE(v, 0, c, 0)    SID_MP3_ONE(v, 4, c, -1)   SID_MP3_ONE(v, 8, c, -2)   SID_MP3_ONE(v, 12, c, -3)

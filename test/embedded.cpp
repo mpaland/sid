@@ -36,13 +36,14 @@
 //        6 = the mixer with two tones (ext/mixer.h), 7 = the RTTTL player (ext/rtttl.h), 8 = two sound effects
 //        (ext/sfx.h), 9 = the level meter around a tone (ext/meter.h), 10 = chorus, delay and reverb around a tone
 //        (ext/fx.h), 11 = the MIDI player with its sounds (ext/midi.h), 12 = the spectrum of 256 samples around a
-//        tone (ext/spectrum.h), 13 = the MP3 decoder with a file in the flash (ext/mp3mote.h). With
-//        -DSID_EMBEDDED_SIZES the sizes of the objects (RAM) are in the symbols size_of_...
+//        tone (ext/spectrum.h), 13 = the MP3 decoder with a file in the flash (ext/mp3mote.h), 14 = the equalizer
+//        around a tone with a profile (ext/equalizer.h). With -DSID_EMBEDDED_SIZES the sizes of the objects (RAM) are in the symbols size_of_...
 //        (tools/embedded_size.sh prints all of it as a table).
 //
 ///////////////////////////////////////////////////////////////////////////////
 
 #include "../src/sid.h"
+#include "../src/ext/equalizer.h"
 #include "../src/ext/fx.h"
 #include "../src/ext/mod.h"
 #include "../src/ext/meter.h"
@@ -82,6 +83,7 @@ extern const char size_of_spectrum_meter[sizeof(sid::spectrum_meter<>)];
 extern const char size_of_spectrum_meter_8[sizeof(sid::spectrum_meter<8>)];
 extern const char size_of_mp3_player[sizeof(sid::mp3mote::player)];
 extern const char size_of_mp3_ram[sid::mp3mote::ram_size];
+extern const char size_of_equalizer[sizeof(sid::equalizer)];
 const char size_of_output[sizeof(sid::output)]       = { 0 };
 const char size_of_tone[sizeof(sid::tone)]           = { 0 };
 const char size_of_melody[sizeof(sid::melody)]       = { 0 };
@@ -105,6 +107,7 @@ const char size_of_spectrum_meter[sizeof(sid::spectrum_meter<>)]     = { 0 };
 const char size_of_spectrum_meter_8[sizeof(sid::spectrum_meter<8>)]   = { 0 };
 const char size_of_mp3_player[sizeof(sid::mp3mote::player)]           = { 0 };
 const char size_of_mp3_ram[sid::mp3mote::ram_size]                    = { 0 };      // the working memory of the decoder
+const char size_of_equalizer[sizeof(sid::equalizer)]                  = { 0 };
 #endif
 
 // what an application has: a device, a clip, patches and a song
@@ -196,6 +199,14 @@ bool sid_embedded(sid::device& dev)
 #endif
 #if (SID_EMBEDDED_PART == 13)
   ok = ok && sid::play_mp3(out, embedded_mp3_ram, sid::mp3mote::ram_size, embedded_mp3, embedded_mp3_size);
+#endif
+#if (SID_EMBEDDED_PART == 14)
+  sid::tone note(out.rate());
+  note.set(440U, 500U);
+  sid::equalizer sound(out.rate(), note);
+  sound.set(sid::eq::rock);                     // a profile
+  sound.set_band(0U, 60);                       // 63 Hz: +6 dB
+  ok = ok && out.play(sound);
 #endif
   out.close();
   return ok;

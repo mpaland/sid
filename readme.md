@@ -43,7 +43,7 @@ And here we are:
 - **The 90s on top**: short recorded samples (drums, a voice, an instrument) as a waveform of the synthesizer, pitched by the key, through envelope and filter - and the effect units of that time: **chorus**, **delay** and **reverb**, with RAM you choose (3.5 KB for all three by default, half with 8 bit delay lines)
 - **A sequencer** that plays songs written as patterns, the way the tunes of that time were made. A song is constant data: 46 seconds of four voice music take 3.3 KB of flash
 - **Everything is a source**: tones, clips, the synthesizer and your own generators and effects all implement one function and are played the same way
-- **Extensions**, each one header to include when it is needed: a mixer that plays several sources at once (music with sound effects), a level meter for a VU display or a bar of LEDs, a spectrum for a display of bars, both also for sound that comes from a decoder or a microphone, effects (chorus, delay, reverb), ring tones as text (**RTTTL**), ready sound effects for games and devices, **a player for MOD files** and **a player for MIDI files** with the instruments of General MIDI as patches of the synthesizer
+- **Extensions**, each one header to include when it is needed: a mixer that plays several sources at once (music with sound effects), a level meter for a VU display or a bar of LEDs, a spectrum for a display of bars, both also for sound that comes from a decoder or a microphone, an **equalizer** of eight bands with profiles (pop, rock, jazz, a small speaker), effects (chorus, delay, reverb), ring tones as text (**RTTTL**), ready sound effects for games and devices, **a player for MOD files** and **a player for MIDI files** with the instruments of General MIDI as patches of the synthesizer
 - **An MP3 decoder**, mp3mote, in one header, an extension too: layer III of MPEG-1, 2 and 2.5 in integers only, with all it keeps in a buffer of 13.4 KB and less than 1 KB of stack - a clip from the flash or a radio station from the network, on a microcontroller without a floating point unit. How it works, how exact and how fast it is: the chapter [Inside the MP3 decoder](https://mpaland.github.io/sid/extensions/mp3-inside/) of the website
 - **One small interface to port**: three functions (`start`, `write`, `stop`) connect the library to a DAC, a codec, an I2S or PDM output, a sound card or a file. Ready devices: WAV file, Windows sound output, raw PCM for a pipe
 - **HEADER ONLY**, no module compilation; platform and CPU independent, NO dependencies, NO heap, NO `float`, no exceptions, no run time type information - clean C++11
@@ -177,6 +177,7 @@ the include path. Nothing to compile.
 | [`src/ext/mixer.h`](src/ext/mixer.h) | extension, not in `sid.h`: `sid::mixer<N>`, several sources at the same time                                                        |
 | [`src/ext/meter.h`](src/ext/meter.h) | extension, not in `sid.h`: `sid::meter`, the level of a source or of given frames for a VU meter or a bar of LEDs: peak, held peak, RMS |
 | [`src/ext/spectrum.h`](src/ext/spectrum.h) | extension, not in `sid.h`: `sid::spectrum_meter<>`, the spectrum of a source or of given frames in bands; `sid::spectrum<>`, the transform alone |
+| [`src/ext/equalizer.h`](src/ext/equalizer.h) | extension, not in `sid.h`: `sid::equalizer`, eight bands for a source or for given frames, and the profiles `sid::eq::rock`, `sid::eq::small_speaker` ... |
 | [`src/ext/fx.h`](src/ext/fx.h)       | extension, not in `sid.h`: `sid::chorus<>`, `sid::delay<>`, `sid::reverb<>`, effects around a source                                |
 | [`src/ext/rtttl.h`](src/ext/rtttl.h) | extension, not in `sid.h`: `sid::rtttl::player`, ring tones as text (RTTTL), `sid::play_rtttl()`                                  |
 | [`src/ext/sfx.h`](src/ext/sfx.h)     | extension, not in `sid.h`: `sid::sfx::player` and 13 ready sound effects, `sid::play_sfx()`                                       |
@@ -201,6 +202,18 @@ The **output** plays sources on a device:
 | `frames()`             | frames written to the device since `open()`: the position of the sound. What is heard is behind it by what the device has not played yet                    |
 
 A source is made for the sample rate of the output (`out.rate()`); nothing is resampled. A source of your own - a generator or an effect around another source - is a class with that one function, see [04_custom_source.cpp](examples/04_custom_source.cpp).
+
+A module that changes or measures sound - the equalizer, an effect, a level meter - is a source around another source. So modules are **chained** by making each one with the one before it, and the output plays the last one:
+
+```cpp
+sid::mp3mote::player music(ram, sizeof(ram), clip);     // makes the sound
+sid::equalizer       tone(out.rate(), music);           // plays the player
+sid::reverb<>        room(out.rate(), tone);            // plays the equalizer
+sid::meter           vu(out.rate(), room);              // plays the reverb
+out.play(vu);                                           // MP3 player -> equalizer -> reverb -> level meter -> output
+```
+
+[25_equalizer.cpp](examples/25_equalizer.cpp) is this chain. What can be a link, in which order, what a chain costs and how sound that no source plays goes the same way is a chapter of the website: [Chains of modules](https://mpaland.github.io/sid/library/chains/).
 
 ## Tones, melodies and recorded clips
 
@@ -559,6 +572,81 @@ for (;;) {
 
 [23_spectrum.cpp](examples/23_spectrum.cpp) plays a bass that walks up three octaves through a level meter and a spectrum, and prints the bands as a waterfall of text.
 
+## Equalizer (extension)
+
+The row of sliders of a hi-fi, and its switch for pop, rock and jazz: [`src/ext/equalizer.h`](src/ext/equalizer.h) lifts and lowers eight bands, an octave apart from 63 Hz to 8 kHz, by up to 12 dB each. A profile sets all of them at once - the taste of a genre, or the sound for what the board drives: a small speaker, a piezo. Like the level meter the equalizer is a source around another source, one more link of a [chain](#sources-and-the-output):
+
+```cpp
+#include "sid/src/ext/equalizer.h"
+
+sid::mp3mote::player music(ram, sizeof(ram), clip);     // or any other source: a song, a MOD player, a mixer
+sid::equalizer       tone(out.rate(), music);           // plays the player
+tone.set(sid::eq::rock);                                // a profile
+tone.set_band(0U, 60);                                  // a slider: 63 Hz at +6 dB
+out.play(tone);                                         // the equalizer is played, not the player
+```
+
+Sound that no source plays - the blocks of an MP3 stream - goes through an equalizer without a source, which changes the frames in place:
+
+```cpp
+sid::equalizer tone(44100U);                            // no source
+tone.set(sid::eq::small_speaker);
+for (;;) {
+  const std::size_t frames = mp3.read(block, sid::mp3mote::frames_max);
+  if ((frames != 0U) && (mp3.rate() != tone.rate())) {
+    tone.set_rate(mp3.rate());                          // the stream says its sample rate
+  }
+  tone.process(block, frames);                          // the same frames, changed
+  dac.write(block, frames);
+}
+```
+
+| `sid::equalizer`                         |                                                                                             |
+| ---------------------------------------- | ------------------------------------------------------------------------------------------- |
+| `equalizer(rate, source)`                | an equalizer around the source; all bands are at 0 dB                                       |
+| `equalizer(rate)`                        | an equalizer without a source                                                               |
+| `process(stereo, frames)`                | change frames in place: the way of the sound through an equalizer without a source          |
+| `set(profile)`                           | a profile: the eight gains and the preamp at once                                           |
+| `set_band(index, gain)`, `band(index)`   | the gain of band 0 (63 Hz) .. 7 (8 kHz) in tenths of dB: -120 .. 120, 0 = the band is off   |
+| `set_preamp(gain)`, `preamp()`           | the gain in front of the bands in tenths of dB: -120 .. 120                                 |
+| `frequency(index)`                       | the frequency of a band [Hz], for what shows the sliders                                    |
+| `available(index)`                       | false for a band the sample rate has no room for                                            |
+| `set_bypass(on)`, `bypass()`             | the sound as it is, for a comparison; what is set stays                                     |
+| `set_rate(rate)`, `rate()`               | another sample rate: the next stream of a radio                                             |
+| `clear()`                                | the filters are silent                                                                      |
+
+The profiles, gains in dB:
+
+| `sid::eq::`     |  63 | 125 | 250 | 500 |  1k |  2k |  4k |  8k | Preamp |                                                    |
+| --------------- | --: | --: | --: | --: | --: | --: | --: | --: | -----: | -------------------------------------------------- |
+| `flat`          |   0 |   0 |   0 |   0 |   0 |   0 |   0 |   0 |      0 | nothing is changed                                 |
+| `clean`         |   0 |  -1 |  -3 |  -2 |   0 |   2 |   3 |   2 |   -4.0 | less mud, more presence                            |
+| `bass`          |   6 |   5 |   2 |   0 |   0 |   0 |   0 |   0 |   -7.5 |                                                    |
+| `treble`        |   0 |   0 |   0 |   0 |   0 |   2 |   4 |   6 |   -6.5 |                                                    |
+| `loudness`      |   6 |   4 |   1 |   0 |  -1 |   0 |   2 |   5 |   -6.5 | bass and treble for quiet listening                |
+| `vocal`         |  -6 |  -3 |   0 |   2 |   4 |   4 |   2 |  -1 |   -5.0 | speech and song in front                           |
+| `pop`           |  -1 |   1 |   3 |   4 |   3 |   1 |  -1 |  -1 |   -5.0 |                                                    |
+| `rock`          |   5 |   3 |  -1 |  -3 |  -1 |   2 |   4 |   5 |   -6.0 |                                                    |
+| `jazz`          |   4 |   3 |   1 |   2 |  -2 |  -1 |   1 |   3 |   -4.5 |                                                    |
+| `classic`       |   4 |   3 |   2 |   0 |  -1 |   0 |   2 |   3 |   -5.0 |                                                    |
+| `dance`         |   7 |   5 |   2 |   0 |   0 |  -2 |   1 |   4 |   -8.0 |                                                    |
+| `small_speaker` | -12 |  -6 |   3 |   2 |   0 |   2 |   3 |   1 |   -4.0 | no bass it cannot play, more of what it can        |
+| `piezo`         | -12 | -12 |  -6 |   0 |   2 |  -3 |  -4 |   0 |   -1.5 | a piezo disc, a speaker of 15 mm: its peak is tamed |
+| `headphones`    |   3 |   2 |   0 |   0 |   0 |   1 |   2 |   3 |   -3.5 |                                                    |
+
+- **A profile** is 9 bytes of constant data, and only the profiles a program uses get into it. One of your own is a `sid::eq::profile` with its gains in tenths of dB: `static const sid::eq::profile mine = { { 30, 20, 0, 0, 0, 0, 10, 20 }, -30 };`
+- **The bands**: 125 Hz to 4 kHz are bells one octave wide - the gain of the band at its frequency, 2 of 12 dB an octave away, less than 1 dB two octaves away. The band of 63 Hz is a low shelf: it moves all that is below it too. The band of 8 kHz is a high shelf that begins at 4.8 kHz and moves all that is above. Bands next to each other add up: all bands at +6 dB are 6 to 9 dB.
+- **Preamp and clipping**: a lifted band makes the sound louder, and sound that is at full scale already has no room for that. So the preamp of a profile is as far below 0 dB as its highest lift is above: sound of full scale stays below full scale, and a profile that lifts is quieter than flat. What goes over full scale is clipped, not wrapped. `set_preamp()` after `set()` trades that room for loudness.
+- **A change while the sound plays** is made in steps of 0.2 dB per 64 frames, 12 dB in 87 ms at 44.1 kHz: nothing clicks. Before the first frame, and after `clear()` and `set_rate()`, what is set plays at once.
+- **Flat costs nothing**: a band at 0 dB is not computed, and with all bands and the preamp at 0 dB the frames pass bit for bit.
+- **Sample rates**: the filters are computed for the sample rate, any one - an MP3 stream has 8000 to 48000 Hz. A band whose filter is above 0.4 of the rate is off: at 8000 Hz the bands of 4 and 8 kHz, at 11025 Hz the one of 8 kHz.
+- **Exact**: the tests compare every sample with the same filters in floating point. What differs is the rounding of the output, 0.3 steps of a sample (RMS), also for sound of -60 dB at 63 Hz and 48 kHz, where a filter in integers has the most to lose. The gains are right to 0.01 dB, and silence comes out as silence.
+- **Small**: 5.8 KB of code on a Cortex-M0, 5.0 KB on a Cortex-M4, 384 bytes of RAM, 0.7 KB of stack. Integer only, no heap.
+- **The work**: per band and sample three multiplications of 32 x 32 bit of which the upper half is used - one instruction on RISC-V (`mulh`) and on ARM from the Cortex-M3 on (`smull`) - in a loop of its own for every kind of band, which is where the code goes. On RV32IMAC, as an ESP32-C6, a band takes 1.2 million instructions for a second of stereo sound at 44.1 kHz and all eight take 11.9 million, about 7 % of that core at 160 MHz and less than the MP3 decoder in front of it; half of it at 22050 Hz (counted in an emulator as for the MP3 decoder, not yet timed on a board). A Cortex-M0 has no such multiplication and calls the compiler library for each: there the equalizer is for a few bands at a low sample rate.
+- The equalizer does not own its source, which must stay valid while the equalizer plays. Its functions are called from the task that plays.
+
+[25_equalizer.cpp](examples/25_equalizer.cpp) plays an MP3 jingle through a chain of equalizer, reverb and level meter, with another profile in every round, then moves a lifted band from 63 Hz up to 8 kHz.
+
 ## Effects (extension)
 
 The sound of the 90s came out of effect units. [`src/ext/fx.h`](src/ext/fx.h) has the three that were on every record: a chorus, a delay and a reverb. Each is a source around another source, like the level meter, and effects are chained by putting one around the other:
@@ -744,7 +832,7 @@ A Cortex-M0 has no divider and no 64 bit multiplication; the routines of the com
 
 RAM, all of it in the objects you create (no heap, no static data): `sid::output` 8 bytes, `sid::tone` 36, `sid::melody` 60, `sid::pcm` 16, `sid::synth` 472, `sid::sequencer` 508 (it contains its synth); a patch is 40 bytes of constant data, a `sid::recording` 24 (plus its samples). `output::play()` needs 256 bytes of stack.
 
-The extensions (mixer, level meter, spectrum, effects, RTTTL player, sound effects, MOD player, MIDI player, MP3 decoder) are not in "all of it": `tools/embedded_size.sh` (and CI) prints the code size of each as its own line, and the RAM of their objects. The largest is the [MP3 decoder](#mp3-decoder-extension): 18659 bytes of code and tables on a Cortex-M0, 17889 on a Cortex-M4, and the 13372 bytes of RAM it gets as a buffer.
+The extensions (mixer, level meter, spectrum, equalizer, effects, RTTTL player, sound effects, MOD player, MIDI player, MP3 decoder) are not in "all of it": `tools/embedded_size.sh` (and CI) prints the code size of each as its own line, and the RAM of their objects. The largest is the [MP3 decoder](#mp3-decoder-extension): 18659 bytes of code and tables on a Cortex-M0, 17889 on a Cortex-M4, and the 13372 bytes of RAM it gets as a buffer.
 
 The CPU load on a microcontroller has not been measured yet. The work per frame is small - per voice a phase accumulator, a waveform and one multiplication, plus the filter - and the output of the examples is at 22050 Hz.
 
@@ -778,6 +866,7 @@ Each example is one small program in [`examples/`](examples). It writes `<name>.
 | [22_midi_player](examples/22_midi_player.cpp)               | a MIDI file from the command line, or a tune made in memory, on 16 voices with the sounds of General MIDI |
 | [23_spectrum](examples/23_spectrum.cpp)                     | the spectrum: a bass that walks up through 24 bands, printed as a waterfall of text, with a level meter  |
 | [24_mp3](examples/24_mp3.cpp)                               | the MP3 decoder: a jingle of 26 KB that is in the program, or a file from the command line in pieces     |
+| [25_equalizer](examples/25_equalizer.cpp)                   | a chain of modules: MP3 player, equalizer, reverb and level meter; a profile per round (stereo)          |
 
 ## Tests
 
