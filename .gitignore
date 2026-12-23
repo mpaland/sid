@@ -11,6 +11,11 @@
 # MOD files are music of others: only for listening here, never in the repository
 *.mod
 
+# the bit streams of the MP3 tests and their reference sound are fetched (test/vectors/readme.md)
+/test/vectors/*.bit
+/test/vectors/*.pcm
+/test/vectors/*.part
+
 # editors and tools
 .vs/
 .vscode/

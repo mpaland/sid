@@ -1,5 +1,6 @@
 # sid CI: build the tests and the examples and run them, on Linux (GCC, Clang), Windows (MSVC) and macOS, each
-# with C++11 and C++20; compile the library for bare Cortex-M microcontrollers and print its sizes.
+# with C++11 and C++20; run them once more with the address and the undefined behavior sanitizer; compile the
+# library for bare Cortex-M microcontrollers and print its sizes.
 # The WAV files the examples write are kept as an artifact: download it to listen to the examples.
 name: CI
 
@@ -44,6 +45,23 @@ jobs:
           name: sid-examples-wav
           path: build/examples/wav/*.wav
           if-no-files-found: error
+
+  sanitize:
+    name: Sanitizers (Clang, address and undefined behavior)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Configure
+        run: |
+          CXX=clang++ cmake -S . -B build -DCMAKE_BUILD_TYPE=RelWithDebInfo -DSID_WERROR=ON \
+            -DCMAKE_CXX_FLAGS="-fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer"
+
+      - name: Build
+        run: cmake --build build --parallel
+
+      - name: Test (the test program and every example)
+        run: ctest --test-dir build --output-on-failure
 
   embedded:
     name: Cortex-M (arm-none-eabi-g++)

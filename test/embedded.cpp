@@ -36,8 +36,8 @@
 //        6 = the mixer with two tones (ext/mixer.h), 7 = the RTTTL player (ext/rtttl.h), 8 = two sound effects
 //        (ext/sfx.h), 9 = the level meter around a tone (ext/meter.h), 10 = chorus, delay and reverb around a tone
 //        (ext/fx.h), 11 = the MIDI player with its sounds (ext/midi.h), 12 = the spectrum of 256 samples around a
-//        tone (ext/spectrum.h). With -DSID_EMBEDDED_SIZES the sizes of the objects (RAM) are in the symbols
-//        size_of_...
+//        tone (ext/spectrum.h), 13 = the MP3 decoder with a file in the flash (ext/mp3mote.h). With
+//        -DSID_EMBEDDED_SIZES the sizes of the objects (RAM) are in the symbols size_of_...
 //        (tools/embedded_size.sh prints all of it as a table).
 //
 ///////////////////////////////////////////////////////////////////////////////
@@ -48,6 +48,7 @@
 #include "../src/ext/meter.h"
 #include "../src/ext/midi.h"
 #include "../src/ext/mixer.h"
+#include "../src/ext/mp3mote.h"
 #include "../src/ext/rtttl.h"
 #include "../src/ext/sfx.h"
 #include "../src/ext/spectrum.h"
@@ -79,6 +80,8 @@ extern const char size_of_midi_player[sizeof(sid::midi::player)];
 extern const char size_of_spectrum[sizeof(sid::spectrum<>)];
 extern const char size_of_spectrum_meter[sizeof(sid::spectrum_meter<>)];
 extern const char size_of_spectrum_meter_8[sizeof(sid::spectrum_meter<8>)];
+extern const char size_of_mp3_player[sizeof(sid::mp3mote::player)];
+extern const char size_of_mp3_ram[sid::mp3mote::ram_size];
 const char size_of_output[sizeof(sid::output)]       = { 0 };
 const char size_of_tone[sizeof(sid::tone)]           = { 0 };
 const char size_of_melody[sizeof(sid::melody)]       = { 0 };
@@ -100,6 +103,8 @@ const char size_of_midi_player[sizeof(sid::midi::player)] = { 0 };
 const char size_of_spectrum[sizeof(sid::spectrum<>)]       = { 0 };
 const char size_of_spectrum_meter[sizeof(sid::spectrum_meter<>)]     = { 0 };
 const char size_of_spectrum_meter_8[sizeof(sid::spectrum_meter<8>)]   = { 0 };
+const char size_of_mp3_player[sizeof(sid::mp3mote::player)]           = { 0 };
+const char size_of_mp3_ram[sid::mp3mote::ram_size]                    = { 0 };      // the working memory of the decoder
 #endif
 
 // what an application has: a device, a clip, patches and a song
@@ -113,6 +118,9 @@ extern const std::size_t    embedded_mod_size;
 extern const char           embedded_rtttl[];
 extern const std::uint8_t   embedded_midi[];
 extern const std::size_t    embedded_midi_size;
+extern const std::uint8_t   embedded_mp3[];
+extern const std::size_t    embedded_mp3_size;
+extern std::uint8_t         embedded_mp3_ram[];   // sid::mp3mote::ram_size bytes
 extern std::uint32_t        embedded_level;       // what the display of the application shows
 
 bool sid_embedded(sid::device& dev);
@@ -185,6 +193,9 @@ bool sid_embedded(sid::device& dev)
   for (std::size_t i = 0U; i < 8U; ++i) {
     embedded_level += bars.band(i, 8U);         // 8 bars
   }
+#endif
+#if (SID_EMBEDDED_PART == 13)
+  ok = ok && sid::play_mp3(out, embedded_mp3_ram, sid::mp3mote::ram_size, embedded_mp3, embedded_mp3_size);
 #endif
   out.close();
   return ok;

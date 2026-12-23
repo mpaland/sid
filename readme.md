@@ -44,6 +44,7 @@ And here we are:
 - **A sequencer** that plays songs written as patterns, the way the tunes of that time were made. A song is constant data: 46 seconds of four voice music take 3.3 KB of flash
 - **Everything is a source**: tones, clips, the synthesizer and your own generators and effects all implement one function and are played the same way
 - **Extensions**, each one header to include when it is needed: a mixer that plays several sources at once (music with sound effects), a level meter for a VU display or a bar of LEDs, a spectrum for a display of bars, both also for sound that comes from a decoder or a microphone, effects (chorus, delay, reverb), ring tones as text (**RTTTL**), ready sound effects for games and devices, **a player for MOD files** and **a player for MIDI files** with the instruments of General MIDI as patches of the synthesizer
+- **An MP3 decoder**, mp3mote, in one header, an extension too: layer III of MPEG-1, 2 and 2.5 in integers only, with all it keeps in a buffer of 13.4 KB and less than 1 KB of stack - a clip from the flash or a radio station from the network, on a microcontroller without a floating point unit. How it works, how exact and how fast it is: the chapter [Inside the MP3 decoder](https://mpaland.github.io/sid/extensions/mp3-inside/) of the website
 - **One small interface to port**: three functions (`start`, `write`, `stop`) connect the library to a DAC, a codec, an I2S or PDM output, a sound card or a file. Ready devices: WAV file, Windows sound output, raw PCM for a pipe
 - **HEADER ONLY**, no module compilation; platform and CPU independent, NO dependencies, NO heap, NO `float`, no exceptions, no run time type information - clean C++11
 - Small: the whole library is 4.3 KB of code on a Cortex-M4, the synthesizer needs 472 bytes of RAM ([footprint](#footprint))
@@ -69,7 +70,7 @@ SID is not an emulation of the MOS 6581 / 8580 "SID" chip of the Commodore 64 an
 | Effects                          | none                                                                        | chorus, delay, reverb (extension)                                     |
 | Character                        | analogue filter with its distortion                                         | clean and band limited                                                |
 
-SID is not a general audio framework either: one sample format (16 bit stereo), no resampling (the [mixer](#mixer-extension) adds sources of one sample rate; only the [samples](#samples) of the synthesizer play at the speed their key asks for), no decoders for compressed audio.
+SID is not a general audio framework either: one sample format (16 bit stereo), no resampling (the [mixer](#mixer-extension) adds sources of one sample rate; only the [samples](#samples) of the synthesizer play at the speed their key asks for), and of the compressed formats MP3 alone (the [MP3 decoder](#mp3-decoder-extension), an extension).
 
 ## Quick start
 
@@ -181,6 +182,7 @@ the include path. Nothing to compile.
 | [`src/ext/sfx.h`](src/ext/sfx.h)     | extension, not in `sid.h`: `sid::sfx::player` and 13 ready sound effects, `sid::play_sfx()`                                       |
 | [`src/ext/mod.h`](src/ext/mod.h)     | extension, not in `sid.h`: `sid::mod::player`, a player for MOD files (ProTracker, 4 channels), `sid::play_mod()`                 |
 | [`src/ext/midi.h`](src/ext/midi.h)   | extension, not in `sid.h`: `sid::midi::player`, a player for MIDI files (format 0 and 1), `sid::midi::general`, `sid::play_midi()` |
+| [`src/ext/mp3mote.h`](src/ext/mp3mote.h)     | extension, not in `sid.h`: `sid::mp3mote::decoder`, an MP3 decoder for streams, `sid::mp3mote::player` for files in memory, `sid::play_mp3()` |
 
 ## Sources and the output
 
@@ -354,6 +356,63 @@ sid::play_midi(out, file, size);                                  // the same in
 - The player takes about 1.3 KB of RAM with the defaults: its synthesizer, the 16 channels and 24 tracks.
 
 [22_midi_player.cpp](examples/22_midi_player.cpp) plays a file given on its command line (`--play` live on Windows) on 16 voices; without one it plays a short tune it makes as a MIDI file in memory.
+
+## MP3 decoder (extension)
+
+mp3mote ([`src/ext/mp3mote.h`](src/ext/mp3mote.h)) decodes MP3: layer III of MPEG-1, MPEG-2 and MPEG-2.5, that is every sample rate from 8000 to 48000 Hz and every bit rate, constant and variable, mono, stereo and joint stereo. It computes with integers only and has no memory of its own: all it keeps is in a buffer of `sid::mp3mote::ram_size` bytes (13.4 KB) the application gives it, and it takes less than 1 KB of the stack. So a microcontroller without a floating point unit plays MP3: a clip from its flash, or a radio station from the network. It is not part of `sid.h`, include it on its own:
+
+```cpp
+#include "sid/src/ext/mp3mote.h"
+
+static std::uint8_t ram[sid::mp3mote::ram_size];                  // the working memory of the decoder
+
+sid::play_mp3(out, ram, sizeof(ram), jingle, sizeof(jingle));     // a file in the flash: opens the output with its rate, plays it
+
+sid::mp3mote::info clip;
+if (sid::mp3mote::parse(jingle, sizeof(jingle), clip) && out.open(clip.rate)) {     // false: no MP3 frame in it
+  sid::mp3mote::player music(ram, sizeof(ram), clip);             // a source; (ram, size, clip, loops)
+  out.play(music);                                                // or in slices, or in a mixer with other sources
+}
+```
+
+A stream has no end and comes in pieces. `sid::mp3mote::decoder` takes the bytes as they come and gives the sound frame by frame:
+
+```cpp
+sid::mp3mote::decoder mp3(ram, sizeof(ram));
+std::int16_t          block[sid::mp3mote::frames_max * 2U];       // a frame of the stream is 1152 frames of sound at most
+for (;;) {
+  const std::size_t frames = mp3.read(block, sid::mp3mote::frames_max);
+  if (frames != 0U) {
+    play(block, frames, mp3.rate());                              // the sound: L, R, L, R ...
+  }
+  else {
+    have -= mp3.write(bytes, have);                               // it wants more of the stream (and move the rest up)
+  }
+}
+```
+
+| `sid::mp3mote::decoder`          |                                                                                                              |
+| -------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| `decoder(ram, size)`             | a decoder in the memory of the application; `ok()` is false when that is smaller than `mp3mote::ram_size`     |
+| `write(data, size)`              | takes bytes of the stream, in pieces of any size, and returns how many: fewer than given (also 0) when a frame is complete |
+| `read(stereo, frames)`           | gives the sound of that frame, in parts of any size; fewer frames than wanted (also 0): `write()` again    |
+| `end()`                          | no more bytes will come: the last frame, which has no frame behind it, is played. What is given later is a new stream |
+| `reset()`                        | a new stream begins: the next station, the next file                                                         |
+| `rate()`, `channels()`, `kbps()` | of the sound `read()` gave last; 0 before the first frame                                                  |
+| `skipped()`                      | bytes of the stream that were no part of a frame: the measure of a bad connection                            |
+
+- **It finds the frames by itself**: it passes over an ID3 tag at the begin (up to 1 MB), over the frame with the name of the encoder (Xing, Info) and over anything that is no frame, and it starts again behind damage. A frame with a wrong check sum (CRC) is not played. No stream, however broken, makes it read or write outside its buffers: the tests give it a thousand damaged streams and plain noise.
+- **The sound** is always 16 bit stereo, a mono stream has the same sound left and right. Its sample rate is the one of the stream - nothing is resampled, so the output is opened with `rate()` (a radio) or `info::rate` (a clip).
+- **Exact**: every sample is within one step of the reference decoder of the standard, on all its test streams ([`test/vectors`](test/vectors/readme.md)); [`tools/mp3_conformance.py`](tools/mp3_conformance.py) measures that. The standard calls it fully accurate.
+- **Small and fast**: 19.1 KB of code and tables on a Cortex-M4. On a RISC-V core without a floating point unit (RV32IMAC, as an ESP32-C6) a second of stereo sound at 128 kbit/s takes 13 million instructions, about 8 % of that core at 160 MHz (counted in an emulator, not yet timed on a board).
+- **One arithmetic**: the decoder computes the same on every processor, and every compiler gives the same samples. Nothing in it is written for a PC, which is there for the tests: what passes on it is what a microcontroller computes.
+- **Not decoded**: layer I and II and the free format (a bit rate that is not in the table). The texts of the tags are not read, there is no seeking, and what an encoder adds at the begin and the end of a file is played as it is: a clip is some hundredths of a second longer than its WAV file, with the delay of the decoder (529 frames) in front.
+- `write()`, `read()` and `end()` are called from one task. The buffer is free for something else when no decoder is in use.
+- **Making a clip**: any encoder does - LAME, ffmpeg. [`tools/mp3_encode.py`](tools/mp3_encode.py) is a small one in Python for where none is installed: a WAV file to an MP3 file, or to a header with a byte array.
+
+[24_mp3.cpp](examples/24_mp3.cpp) plays a jingle of 26 KB that is in the program; with a file on its command line it decodes that file in pieces, as a radio does (`--play` live on Windows).
+
+**How it works inside** - the way of a frame, what the 13.4 KB are, the tables, the measurements of accuracy, speed and memory, and how it is tested - is a chapter of the website: [Inside the MP3 decoder](https://mpaland.github.io/sid/extensions/mp3-inside/).
 
 ## Mixer (extension)
 
@@ -685,7 +744,7 @@ A Cortex-M0 has no divider and no 64 bit multiplication; the routines of the com
 
 RAM, all of it in the objects you create (no heap, no static data): `sid::output` 8 bytes, `sid::tone` 36, `sid::melody` 60, `sid::pcm` 16, `sid::synth` 472, `sid::sequencer` 508 (it contains its synth); a patch is 40 bytes of constant data, a `sid::recording` 24 (plus its samples). `output::play()` needs 256 bytes of stack.
 
-The extensions (mixer, level meter, spectrum, effects, RTTTL player, sound effects, MOD player, MIDI player) are not in "all of it": `tools/embedded_size.sh` (and CI) prints the code size of each as its own line, and the RAM of their objects.
+The extensions (mixer, level meter, spectrum, effects, RTTTL player, sound effects, MOD player, MIDI player, MP3 decoder) are not in "all of it": `tools/embedded_size.sh` (and CI) prints the code size of each as its own line, and the RAM of their objects. The largest is the [MP3 decoder](#mp3-decoder-extension): 18659 bytes of code and tables on a Cortex-M0, 17889 on a Cortex-M4, and the 13372 bytes of RAM it gets as a buffer.
 
 The CPU load on a microcontroller has not been measured yet. The work per frame is small - per voice a phase accumulator, a waveform and one multiplication, plus the filter - and the output of the examples is at 22050 Hz.
 
@@ -718,6 +777,7 @@ Each example is one small program in [`examples/`](examples). It writes `<name>.
 | [21_board](examples/21_board.cpp)                           | trance pop of the late 90s as firmware: FM piano, FM bass, supersaw and drums as samples, 8 voices       |
 | [22_midi_player](examples/22_midi_player.cpp)               | a MIDI file from the command line, or a tune made in memory, on 16 voices with the sounds of General MIDI |
 | [23_spectrum](examples/23_spectrum.cpp)                     | the spectrum: a bass that walks up through 24 bands, printed as a waterfall of text, with a level meter  |
+| [24_mp3](examples/24_mp3.cpp)                               | the MP3 decoder: a jingle of 26 KB that is in the program, or a file from the command line in pieces     |
 
 ## Tests
 
@@ -727,8 +787,9 @@ ctest --test-dir build -C Release --output-on-failure
 build/test/sid_test --filter sid_synth       # the cases whose name starts with that
 ```
 
-91 test cases with about 19000 checks, in a harness of 100 lines without a framework ([`test/test.h`](test/test.h)).  
-The sound is measured, not compared with stored samples: pitch by the distance of the zero crossings, loudness by the peak, colour by the power at single frequencies. Every example runs as a test too. CI builds and runs all of it on Linux (GCC, Clang), Windows (MSVC) and macOS with C++11 and C++20, and compiles the library for Cortex-M0 and Cortex-M4 without exceptions and run time type information.
+124 test cases with about 28700 checks, in a harness of 100 lines without a framework ([`test/test.h`](test/test.h)).  
+The sound is measured, not compared with stored samples: pitch by the distance of the zero crossings, loudness by the peak, colour by the power at single frequencies. Every example runs as a test too. CI builds and runs all of it on Linux (GCC, Clang), Windows (MSVC) and macOS with C++11 and C++20, and compiles the library for Cortex-M0 and Cortex-M4 without exceptions and run time type information.  
+The MP3 decoder decodes the test streams of the standard and streams the tests make themselves, whole and in pieces of every size, and a thousand damaged ones. The streams of the standard are not in the repository: CMake fetches them into [`test/vectors`](test/vectors/readme.md) when the tests are configured and keeps a file only when its SHA-256 is the expected one (`-DSID_FETCH_VECTORS=OFF`: it does not, and these tests fail). The decoder has one arithmetic for every processor, so these tests on a PC test what a microcontroller computes, and CI runs all tests once more with the address and the undefined behavior sanitizer.
 
 ## Tools
 
@@ -736,10 +797,15 @@ The sound is measured, not compared with stored samples: pitch by the distance o
 | ------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
 | [`tools/wav2h.py`](tools/wav2h.py)                                       | a WAV file as a C++ header with a byte array: `python tools/wav2h.py clip.wav clip.h` |
 | [`tools/embedded_size.sh`](tools/embedded_size.sh)                       | compiles the library for Cortex-M and prints the footprint table                        |
+| [`tools/mp3_encode.py`](tools/mp3_encode.py)                             | a small MP3 encoder: a WAV file as an MP3 file, or as a C++ header with a byte array    |
+| [`tools/mp3_conformance.py`](tools/mp3_conformance.py)                   | compares the MP3 decoder with the reference decoder of the standard, sample by sample   |
+| [`tools/mp3_vectors.py`](tools/mp3_vectors.py)                           | gets the bit streams of the MP3 tests and their reference sound, checks their SHA-256   |
+| [`tools/mp3_tables.py`](tools/mp3_tables.py)                             | computes the constant tables of the MP3 decoder                                         |
 | [`examples/data/make_invention13.py`](examples/data/make_invention13.py) | written music (LilyPond notation) to a song for the sequencer                           |
 | [`examples/data/make_clip.py`](examples/data/make_clip.py)               | computes the recorded clip of the examples (plucked strings)                            |
 | [`examples/data/make_drums.py`](examples/data/make_drums.py)             | computes the samples of example 20: kick, snare, hat and a single cycle organ           |
 | [`examples/data/make_trance.py`](examples/data/make_trance.py)           | computes the samples of example 21: FM piano and bass, a supersaw, drum machine sounds  |
+| [`examples/data/make_jingle.py`](examples/data/make_jingle.py)           | computes the jingle of example 24 and encodes it as MP3                                 |
 
 ## Releases
 
@@ -758,6 +824,8 @@ Other types (`docs:`, `style:`, `refactor:`, `test:`, `ci:`, `chore:`) make no r
 The song of the examples is J. S. Bach's Invention 13 in A minor (BWV 784), which is in the public domain. Its notes are those of the [Mutopia Project](https://www.mutopiaproject.org) edition (Mutopia-2008/06/15-59), typeset by Allen Garvin after the Bach-Gesellschaft edition and placed in the public domain by the typesetter. The arrangement for four voices is part of this project.
 
 The ring tones of example 15 are Beethoven's Fuer Elise and Ode to Joy and the Minuet in G of the notebook for Anna Magdalena Bach (Christian Petzold), all in the public domain. They were written as RTTTL for this project.
+
+The bit streams the MP3 tests decode are the conformance streams of the MPEG audio standards (ISO/IEC 11172-4 and 13818-4). They are not a part of this repository; where they are fetched from is written in [`test/vectors`](test/vectors/readme.md). The jingle of example 24 is computed and encoded by this project.
 
 "SID", "Commodore" and "MOS" are named here to describe the kind of sound; this project is not affiliated with their owners.
 

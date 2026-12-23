@@ -9,6 +9,7 @@
 //   examples/NN_*.cpp + their WAVs    ->  src/generated/examples.json title, description, code, waveform
 //   examples/data/invention13.h       ->  src/generated/song.json     the song of example 12 for the hero scene
 //   readme.md (allow-list docs-map)   ->  src/content/docs/**         one page per '## ' section
+//   site/chapters/*.md (docs-map)     ->  src/content/docs/**         one page per chapter
 //   the examples                      ->  src/content/docs/examples/  one page each: player, how to run, code
 //   CHANGELOG.md                      ->  src/content/docs/changelog.md
 //
@@ -23,7 +24,7 @@ import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSyn
 import { dirname, join, posix, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import GithubSlugger from 'github-slugger';
-import { base, branch, examples as exampleMap, origin, readme, repoUrl } from './docs-map.mjs';
+import { base, branch, chapters, examples as exampleMap, origin, readme, repoUrl } from './docs-map.mjs';
 import { playerHtml } from '../src/lib/player.mjs';
 
 const site = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -360,6 +361,35 @@ const exampleBySrc = new Map(examples.map((e) => [e.src, e]));
   }
 }
 
+// the chapters: one page each, a text of its own
+const chapterBySrc = new Map();
+for (const c of chapters) {
+  const lines = read(c.src).split('\n');
+  if (lines[0].startsWith('# ')) lines.shift();       // the title is the one of the page
+  let fence = false;
+  const body = lines.map((line) => {
+    if (isFence(line)) fence = !fence;
+    const player = fence ? null : /^<!-- player: (\w+) -->$/.exec(line.trim());
+    if (!player) return line;
+    const e = examples.find((x) => x.id === player[1]);
+    if (!e) fail(`${c.src}: no example '${player[1]}' for a player`);
+    return playerHtml(e, `${base}/`);
+  });
+  const page = {
+    src: c.src,
+    slug: c.slug,
+    index: false,
+    title: c.title,
+    label: c.label,
+    order: c.order,
+    lines: body,
+    editUrl: `${repoUrl}/edit/${branch}/${c.src}`,
+  };
+  page.anchors = anchorsOf(page.lines);
+  pages.push(page);
+  chapterBySrc.set(c.src, page);
+}
+
 // the examples: one page each
 const blob = (p) => `${repoUrl}/blob/${branch}/${p}`;
 for (const e of examples) {
@@ -459,6 +489,7 @@ function resolveLink(href, page) {
   if (p === readme.src) return toReadme();
   if (p === 'CHANGELOG.md') return `${base}/changelog/`;
   if (exampleBySrc.has(p)) return `${base}/${exampleBySrc.get(p).slug}/`;
+  if (chapterBySrc.has(p)) return route(chapterBySrc.get(p), anchor);
   if (p === exampleMap.dir) return `${base}/${exampleMap.slug}/`;
 
   // everything else is shown on GitHub
