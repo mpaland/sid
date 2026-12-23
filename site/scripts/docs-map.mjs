@@ -26,9 +26,10 @@ export const readme = {
     { heading: 'Use it in your project', slug: 'getting-started/installation', order: 5 },
 
     { heading: 'Sources and the output', slug: 'library/sources', order: 1 },
-    { heading: 'Tones, melodies and recorded clips', slug: 'library/tones', title: 'Tones, melodies, clips', order: 2 },
-    { heading: 'The synthesizer', slug: 'library/synthesizer', order: 3 },
-    { heading: 'The sequencer', slug: 'library/sequencer', order: 4 },
+    // order 2: the chapter 'Chains of modules', see 'chapters'
+    { heading: 'Tones, melodies and recorded clips', slug: 'library/tones', title: 'Tones, melodies, clips', order: 3 },
+    { heading: 'The synthesizer', slug: 'library/synthesizer', order: 4 },
+    { heading: 'The sequencer', slug: 'library/sequencer', order: 5 },
 
     { heading: 'MOD player (extension)', slug: 'extensions/mod', title: 'MOD player', order: 1 },
     { heading: 'MIDI player (extension)', slug: 'extensions/midi', title: 'MIDI player', order: 2 },
@@ -37,9 +38,10 @@ export const readme = {
     { heading: 'Mixer (extension)', slug: 'extensions/mixer', title: 'Mixer', order: 5 },
     { heading: 'Level meter (extension)', slug: 'extensions/meter', title: 'Level meter', order: 6 },
     { heading: 'Spectrum (extension)', slug: 'extensions/spectrum', title: 'Spectrum', order: 7 },
-    { heading: 'Effects (extension)', slug: 'extensions/fx', title: 'Effects', order: 8 },
-    { heading: 'Ring tones: RTTTL (extension)', slug: 'extensions/rtttl', title: 'Ring tones: RTTTL', order: 9 },
-    { heading: 'Sound effects (extension)', slug: 'extensions/sfx', title: 'Sound effects', order: 10 },
+    { heading: 'Equalizer (extension)', slug: 'extensions/equalizer', title: 'Equalizer', order: 8 },
+    { heading: 'Effects (extension)', slug: 'extensions/fx', title: 'Effects', order: 9 },
+    { heading: 'Ring tones: RTTTL (extension)', slug: 'extensions/rtttl', title: 'Ring tones: RTTTL', order: 10 },
+    { heading: 'Sound effects (extension)', slug: 'extensions/sfx', title: 'Sound effects', order: 11 },
 
     { heading: 'Porting: the device', slug: 'reference/porting', title: 'Porting', order: 1 },
     { heading: 'Options', slug: 'reference/options', order: 2 },
@@ -61,6 +63,7 @@ export const readme = {
 // the one given here. Its links are relative to the file and are rewritten as those of the readme. A line
 // '<!-- player: NN_name -->' becomes the player of that example.
 export const chapters = [
+  { src: 'site/chapters/chains.md', slug: 'library/chains', title: 'Chains of modules', order: 2 },
   { src: 'site/chapters/mp3-inside.md', slug: 'extensions/mp3-inside', title: 'Inside the MP3 decoder', order: 4 },
 ];
 

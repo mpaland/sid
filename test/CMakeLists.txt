@@ -49,6 +49,7 @@ add_executable(sid_test
   test_spectrum.cpp
   test_jam.cpp
   test_fx.cpp
+  test_equalizer.cpp
 )
 target_link_libraries(sid_test PRIVATE sid::sid)
 target_compile_definitions(sid_test PRIVATE SID_TEST_VECTORS="${CMAKE_CURRENT_SOURCE_DIR}/vectors")
