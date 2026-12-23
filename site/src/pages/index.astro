@@ -79,6 +79,7 @@ const hello = byId('00_hello');
 const beep = byId('01_beep');
 const nineties = byId('20_nineties');
 const mixer = byId('17_mixer');
+const chain = byId('25_equalizer');
 const jam = byId('19_jam');
 const codeTabs = [
   {
@@ -120,6 +121,14 @@ const codeTabs = [
     text: 'Music, sound effects and a ring tone at the same time; the music makes room while the tune plays.',
     code: cut(mixer, 'static bool play('),
     example: mixer,
+  },
+  {
+    key: 'chain',
+    label: 'Chain',
+    file: chain.src,
+    text: 'An MP3 jingle through an equalizer, a reverb and a level meter: every module is made with the one it plays. The profile of the equalizer changes while the sound plays.',
+    code: cut(chain, 'static bool play('),
+    example: chain,
   },
   {
     key: 'jam',
