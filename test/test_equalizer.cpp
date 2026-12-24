@@ -28,12 +28,14 @@
 //        octaves away, at every sample rate. Noise through every profile is compared, sample by sample, with
 //        the same filters computed in floating point. The rest is what an application relies on: flat changes
 //        nothing, sound of full scale is clipped and not wrapped, a change while the sound plays does not
-//        click, silence comes out as silence, and process() gives what render() gives.
+//        click, silence comes out as silence, and process() gives what render() gives. The list of the profiles
+//        has every profile at its place, with its name.
 //
 ///////////////////////////////////////////////////////////////////////////////
 
 #include <cmath>
 #include <cstdlib>
+#include <cstring>
 #include <vector>
 
 #include "sid/src/ext/equalizer.h"
@@ -414,6 +416,52 @@ TEST_CASE(sid_equalizer_preamp)
   tone.set_band(4U, 120);
   CHECK(near(gain_at(tone, 1000.0, 44100U), 0.0, 0.3));
   CHECK(near(gain_at(tone, 60.0, 44100U), -12.0, 0.3));
+}
+
+
+// the profiles as a list: every profile at its place in the order of the header, with its name
+TEST_CASE(sid_equalizer_list)
+{
+  static const char* const names[] = {
+    "flat", "clean", "bass", "treble", "loudness", "vocal", "pop", "rock", "jazz", "classic", "dance", "small_speaker",
+    "piezo", "headphones"
+  };
+  CHECK_EQ(sid::eq::profiles, profile_count);
+  CHECK_EQ(sid::eq::profiles, sizeof(names) / sizeof(names[0]));
+  for (std::size_t p = 0U; p < sid::eq::profiles; ++p) {
+    const sid::eq::profile& listed = sid::eq::at(p);
+    CHECK_MSG(std::memcmp(&listed, profiles[p], sizeof(sid::eq::profile)) == 0,
+              "a profile of the list is not the one of its place");
+    CHECK_MSG(&listed != profiles[p], "the list is a copy");
+    CHECK_MSG(&listed == &sid::eq::at(p), "the list is one");
+    CHECK_MSG(std::strcmp(sid::eq::name(p), names[p]) == 0, "a name of the list is not the one of its place");
+    CHECK_EQ(sid::eq::find(names[p]), p);
+    CHECK_EQ(sid::eq::find(sid::eq::name(p)), p);
+  }
+
+  // what the list does not have: flat, no name, no place
+  CHECK(&sid::eq::at(sid::eq::profiles) == &sid::eq::at(0U));
+  CHECK(&sid::eq::at(static_cast<std::size_t>(-1)) == &sid::eq::at(0U));
+  CHECK_EQ(std::strlen(sid::eq::name(sid::eq::profiles)), 0U);
+  CHECK_EQ(std::strlen(sid::eq::name(static_cast<std::size_t>(-1))), 0U);
+  CHECK_EQ(sid::eq::find("roc"), sid::eq::profiles);
+  CHECK_EQ(sid::eq::find("rocks"), sid::eq::profiles);
+  CHECK_EQ(sid::eq::find("Rock"), sid::eq::profiles);
+  CHECK_EQ(sid::eq::find(" rock"), sid::eq::profiles);
+  CHECK_EQ(sid::eq::find(""), sid::eq::profiles);
+  CHECK_EQ(sid::eq::find(nullptr), sid::eq::profiles);
+
+  // a profile of the list sets what the profile of its name sets
+  for (std::size_t p = 0U; p < sid::eq::profiles; ++p) {
+    sid::equalizer listed(44100U);
+    sid::equalizer named(44100U);
+    listed.set(sid::eq::at(p));
+    named.set(*profiles[p]);
+    for (std::size_t b = 0U; b < sid::eq::bands; ++b) {
+      CHECK_EQ(listed.band(b), named.band(b));
+    }
+    CHECK_EQ(listed.preamp(), named.preamp());
+  }
 }
 
 

@@ -46,6 +46,12 @@
 //          tone        flat (nothing is changed), clean, bass, treble, loudness, vocal
 //          genres      pop, rock, jazz, classic, dance
 //          hardware    small_speaker, piezo, headphones - for what the board drives
+//        The profiles are a list as well, in this order - for a menu, or a setting that is kept by number or name:
+//          sid::eq::profiles           how many there are
+//          sid::eq::at(index)          a profile of the list
+//          sid::eq::name(index)        its name as it is written here: "small_speaker"
+//          sid::eq::find(name)         its place in the list
+//        The list is a copy of all profiles, 322 bytes with the names, and only in a program that uses it.
 //        The preamp of a profile is as far below 0 dB as its highest lift is above: sound of full scale stays
 //        below full scale, and a profile that lifts is quieter than flat. What goes over full scale is clipped,
 //        not wrapped.
@@ -97,26 +103,81 @@ typedef struct tag_profile {
   std::int8_t   preamp;         // [0.1 dB] -120 .. 120
 } profile;
 
-//                                     63   125   250   500    1k    2k    4k    8k   preamp
+// The profiles are constexpr: the list below is made of them when the program is compiled.
+//                                         63   125   250   500    1k    2k    4k    8k   preamp
 // tone
-const profile flat          = { {    0,    0,    0,    0,    0,    0,    0,    0 },    0 };   // nothing is changed
-const profile clean         = { {    0,  -10,  -30,  -20,    0,   20,   30,   20 },  -40 };   // less mud, more presence
-const profile bass          = { {   60,   50,   20,    0,    0,    0,    0,    0 },  -75 };
-const profile treble        = { {    0,    0,    0,    0,    0,   20,   40,   60 },  -65 };
-const profile loudness      = { {   60,   40,   10,    0,  -10,    0,   20,   50 },  -65 };   // for quiet listening
-const profile vocal         = { {  -60,  -30,    0,   20,   40,   40,   20,  -10 },  -50 };   // speech and song in front
+constexpr profile flat          = { {    0,    0,    0,    0,    0,    0,    0,    0 },    0 };   // nothing is changed
+constexpr profile clean         = { {    0,  -10,  -30,  -20,    0,   20,   30,   20 },  -40 };   // less mud, more presence
+constexpr profile bass          = { {   60,   50,   20,    0,    0,    0,    0,    0 },  -75 };
+constexpr profile treble        = { {    0,    0,    0,    0,    0,   20,   40,   60 },  -65 };
+constexpr profile loudness      = { {   60,   40,   10,    0,  -10,    0,   20,   50 },  -65 };   // for quiet listening
+constexpr profile vocal         = { {  -60,  -30,    0,   20,   40,   40,   20,  -10 },  -50 };   // speech and song in front
 
 // genres
-const profile pop           = { {  -10,   10,   30,   40,   30,   10,  -10,  -10 },  -50 };
-const profile rock          = { {   50,   30,  -10,  -30,  -10,   20,   40,   50 },  -60 };
-const profile jazz          = { {   40,   30,   10,   20,  -20,  -10,   10,   30 },  -45 };
-const profile classic       = { {   40,   30,   20,    0,  -10,    0,   20,   30 },  -50 };
-const profile dance         = { {   70,   50,   20,    0,    0,  -20,   10,   40 },  -80 };
+constexpr profile pop           = { {  -10,   10,   30,   40,   30,   10,  -10,  -10 },  -50 };
+constexpr profile rock          = { {   50,   30,  -10,  -30,  -10,   20,   40,   50 },  -60 };
+constexpr profile jazz          = { {   40,   30,   10,   20,  -20,  -10,   10,   30 },  -45 };
+constexpr profile classic       = { {   40,   30,   20,    0,  -10,    0,   20,   30 },  -50 };
+constexpr profile dance         = { {   70,   50,   20,    0,    0,  -20,   10,   40 },  -80 };
 
 // hardware: what the board drives
-const profile small_speaker = { { -120,  -60,   30,   20,    0,   20,   30,   10 },  -40 };   // no bass it cannot play
-const profile piezo         = { { -120, -120,  -60,    0,   20,  -30,  -40,    0 },  -15 };   // a disc, a speaker of 15 mm
-const profile headphones    = { {   30,   20,    0,    0,    0,   10,   20,   30 },  -35 };
+constexpr profile small_speaker = { { -120,  -60,   30,   20,    0,   20,   30,   10 },  -40 };   // no bass it cannot play
+constexpr profile piezo         = { { -120, -120,  -60,    0,   20,  -30,  -40,    0 },  -15 };   // a disc, a speaker of 15 mm
+constexpr profile headphones    = { {   30,   20,    0,    0,    0,   10,   20,   30 },  -35 };
+
+// The profiles as a list, in the order above. A profile above is a constant of every source file that names it,
+// so a table of pointers to them in a function of a header is not the same in every file and may not link. The
+// list is a copy and the same everywhere.
+const std::size_t profiles = 14U;
+
+/**
+ * A profile of the list
+ * \param index 0 .. profiles - 1
+ * \return The profile, flat if the list has no such place
+ */
+inline const profile& at(std::size_t index)
+{
+  static const profile list[profiles] = {
+    flat, clean, bass, treble, loudness, vocal, pop, rock, jazz, classic, dance, small_speaker, piezo, headphones
+  };
+  return list[(index < profiles) ? index : 0U];
+}
+
+/**
+ * The name of a profile of the list
+ * \param index 0 .. profiles - 1
+ * \return The name as it is written above: "flat", "small_speaker". An empty text if the list has no such place
+ */
+inline const char* name(std::size_t index)
+{
+  static const char list[profiles][14] = {
+    "flat", "clean", "bass", "treble", "loudness", "vocal", "pop", "rock", "jazz", "classic", "dance", "small_speaker",
+    "piezo", "headphones"
+  };
+  return (index < profiles) ? list[index] : "";
+}
+
+/**
+ * The place of a profile in the list
+ * \param text The name of the profile, upper and lower case as it is written above
+ * \return 0 .. profiles - 1, profiles if no profile has this name
+ */
+inline std::size_t find(const char* text)
+{
+  std::size_t index = profiles;
+  if (text != nullptr) {
+    for (index = 0U; index < profiles; ++index) {
+      const char* a = name(index);
+      const char* b = text;
+      for (; (*a != '\0') && (*a == *b); ++a, ++b) {
+      }
+      if (*a == *b) {
+        break;                  // both ended
+      }
+    }
+  }
+  return index;
+}
 
 } // namespace eq
 
