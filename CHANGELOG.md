@@ -1,5 +1,19 @@
 # Changelog
 
+## [1.5.0](https://github.com/mpaland/sid/compare/v1.4.0...v1.5.0) (2026-12-28)
+
+
+### Features
+
+* **ext:** Added an eight band equalizer extension - from 63 Hz to 8 kHz with profiles, chained like the effects, with tests, an example and a site chapter on chains of modules ([bb480a6](https://github.com/mpaland/sid/commit/bb480a6622172c236884494309ee37ee049882fb))
+* **ext:** Added the list of the equalizer profiles - their count, a profile and its name by index, a profile by its name ([009f77d](https://github.com/mpaland/sid/commit/009f77db7454eb332d6335c5541ba8e91d1a34f3))
+* **ext:** Added the motemp3 extension - an extreme small integer MP3 decoder for streams and files in memory (layer III of MPEG-1, 2 and 2.5), with its tests, tools, an example and docs ([890be8e](https://github.com/mpaland/sid/commit/890be8e997fed9f6d0ecfcb30038a7a85804204d))
+
+
+### Bug Fixes
+
+* **test:** Retried the download of the MP3 bit streams when it fails - without the streams the MP3 tests fail ([919242e](https://github.com/mpaland/sid/commit/919242e3029b670ce61cfba85816c0208245f77a))
+
 ## [1.4.0](https://github.com/mpaland/sid/compare/v1.3.0...v1.4.0) (2026-12-20)
 
 
