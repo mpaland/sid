@@ -429,19 +429,19 @@ TEST_CASE(sid_equalizer_list)
   CHECK_EQ(sid::eq::profiles, profile_count);
   CHECK_EQ(sid::eq::profiles, sizeof(names) / sizeof(names[0]));
   for (std::size_t p = 0U; p < sid::eq::profiles; ++p) {
-    const sid::eq::profile& listed = sid::eq::at(p);
+    const sid::eq::profile& listed = sid::eq::get(p);
     CHECK_MSG(std::memcmp(&listed, profiles[p], sizeof(sid::eq::profile)) == 0,
               "a profile of the list is not the one of its place");
     CHECK_MSG(&listed != profiles[p], "the list is a copy");
-    CHECK_MSG(&listed == &sid::eq::at(p), "the list is one");
+    CHECK_MSG(&listed == &sid::eq::get(p), "the list is one");
     CHECK_MSG(std::strcmp(sid::eq::name(p), names[p]) == 0, "a name of the list is not the one of its place");
     CHECK_EQ(sid::eq::find(names[p]), p);
     CHECK_EQ(sid::eq::find(sid::eq::name(p)), p);
   }
 
   // what the list does not have: flat, no name, no place
-  CHECK(&sid::eq::at(sid::eq::profiles) == &sid::eq::at(0U));
-  CHECK(&sid::eq::at(static_cast<std::size_t>(-1)) == &sid::eq::at(0U));
+  CHECK(&sid::eq::get(sid::eq::profiles) == &sid::eq::get(0U));
+  CHECK(&sid::eq::get(static_cast<std::size_t>(-1)) == &sid::eq::get(0U));
   CHECK_EQ(std::strlen(sid::eq::name(sid::eq::profiles)), 0U);
   CHECK_EQ(std::strlen(sid::eq::name(static_cast<std::size_t>(-1))), 0U);
   CHECK_EQ(sid::eq::find("roc"), sid::eq::profiles);
@@ -455,7 +455,7 @@ TEST_CASE(sid_equalizer_list)
   for (std::size_t p = 0U; p < sid::eq::profiles; ++p) {
     sid::equalizer listed(44100U);
     sid::equalizer named(44100U);
-    listed.set(sid::eq::at(p));
+    listed.set(sid::eq::get(p));
     named.set(*profiles[p]);
     for (std::size_t b = 0U; b < sid::eq::bands; ++b) {
       CHECK_EQ(listed.band(b), named.band(b));

@@ -48,7 +48,7 @@
 //          hardware    small_speaker, piezo, headphones - for what the board drives
 //        The profiles are a list as well, in this order - for a menu, or a setting that is kept by number or name:
 //          sid::eq::profiles           how many there are
-//          sid::eq::at(index)          a profile of the list
+//          sid::eq::get(index)         a profile of the list
 //          sid::eq::name(index)        its name as it is written here: "small_speaker"
 //          sid::eq::find(name)         its place in the list
 //        The list is a copy of all profiles, 322 bytes with the names, and only in a program that uses it.
@@ -135,7 +135,7 @@ const std::size_t profiles = 14U;
  * \param index 0 .. profiles - 1
  * \return The profile, flat if the list has no such place
  */
-inline const profile& at(std::size_t index)
+inline const profile& get(std::size_t index)
 {
   static const profile list[profiles] = {
     flat, clean, bass, treble, loudness, vocal, pop, rock, jazz, classic, dance, small_speaker, piezo, headphones
